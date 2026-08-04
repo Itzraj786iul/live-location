@@ -211,10 +211,8 @@
                     <div class="target-card {{ target.online ? '' : 'is-offline' }}" data-id="{{ target.id }}">
                         <div class="is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap" style="gap: 0.5rem;">
                             <div>
-                                <strong style="color: #e6edf3; font-size: 1.05rem;">{{ target.label || target.id }}</strong>
-                                {{ if(target.label) }}
-                                <span style="color: #8b949e; font-size: 0.75rem; font-family: monospace; display: block;">{{ target.id }}</span>
-                                {{/}}
+                                <strong style="color: #e6edf3; font-size: 1.05rem;" class="target-name">{{ target.label || target.id }}</strong>
+                                <span class="target-id-sub" style="color: #8b949e; font-size: 0.75rem; font-family: monospace; display: block;">{{ target.id }}</span>
                                 <span class="status-badge {{ target.online ? 'online' : 'offline' }} ml-2">
                                     <span class="status-dot"></span>
                                     {{ target.online ? 'Online' : 'Offline' }}
