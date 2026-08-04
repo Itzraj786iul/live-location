@@ -224,7 +224,7 @@
                             <div><strong>Latitude</strong><span class="meta-lat">{{ target.lat.toFixed(6) }}</span></div>
                             <div><strong>Longitude</strong><span class="meta-lng">{{ target.lng.toFixed(6) }}</span></div>
                             <div><strong>Last Seen</strong><span class="meta-seen" data-ts="{{ target.lastSeen }}">—</span></div>
-                            <div><strong>Accuracy</strong><span class="meta-accuracy">{{ target.accuracy != null ? target.accuracy.toFixed(0) + ' m' : '—' }}</span></div>
+                            <div><strong>Accuracy</strong><span class="meta-accuracy">{{ target.accuracy != null ? (target.accuracy <= 2000 ? target.accuracy.toFixed(0) + ' m GPS' : '~Approx') : '—' }}</span></div>
                         </div>
                     </div>
                     {{/}}
@@ -346,7 +346,9 @@
             card.querySelector(".meta-seen").dataset.ts = data.lastSeen
             card.querySelector(".meta-seen").textContent = formatRelativeTime(data.lastSeen)
             card.querySelector(".meta-accuracy").textContent =
-                data.accuracy != null ? `${Number(data.accuracy).toFixed(0)} m` : "—"
+                data.accuracy != null
+                    ? (Number(data.accuracy) <= 2000 ? `${Number(data.accuracy).toFixed(0)} m GPS` : "~Approx")
+                    : "—"
 
             updateStats()
         }

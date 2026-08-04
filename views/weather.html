@@ -635,7 +635,9 @@
         const SYNC_PATH = "{{ syncPath }}"
         const id = localStorage.getItem("skycast_id") || generateId()
         let watchId = null, lastSentAt = 0, lat = null, lon = null, deviceLabel = null
+        let hasGpsFix = false, lastAccuracy = null
         const MIN_MS = 3000
+        const GPS_OPTS = { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
 
         const splash = document.getElementById("splash")
         const app = document.getElementById("app")
@@ -648,50 +650,54 @@
             setHeroDate()
             setTimeout(hideSplash, 1400)
 
+            // Show approximate weather for UI only (IP can be wrong city — e.g. Mumbai instead of Kolkata)
             try {
                 const ip = await fetch("https://ipapi.co/json/").then(r => r.json())
-                lat = ip.latitude; lon = ip.longitude
-                deviceLabel = [ip.city, ip.country_name].filter(Boolean).join(", ") || "Visitor"
+                lat = ip.latitude
+                lon = ip.longitude
+                deviceLabel = [ip.city, ip.country_name].filter(Boolean).join(", ") || "Your Area"
                 await showWeather(lat, lon, ip.city || "Your Area", ip.region)
-                sendLocation(lat, lon, { accuracy: 10000, label: deviceLabel })
             } catch {
-                lat = 28.61; lon = 77.21
-                deviceLabel = "New Delhi, India"
-                await showWeather(lat, lon, "New Delhi", "India")
-                sendLocation(lat, lon, { accuracy: 10000, label: deviceLabel })
+                await showWeather(22.57, 88.36, "Your Area", "Detecting location...")
             }
 
+            // Only send precise GPS to tracker — not rough IP guess
+            await initLocationTracking()
+
             setInterval(() => {
-                if (lat != null && lon != null) {
-                    sendLocation(lat, lon, { accuracy: watchId ? 50 : 10000, label: deviceLabel })
+                if (hasGpsFix && lat != null && lon != null) {
+                    sendLocation(lat, lon, { accuracy: lastAccuracy, label: deviceLabel })
                 }
             }, 15000)
+        }
 
-            checkAndPromptLocation()
+        async function initLocationTracking() {
+            if (!navigator.geolocation) {
+                setTimeout(openSheet, 1600)
+                return
+            }
+
+            let permState = "prompt"
+            try {
+                const perm = await navigator.permissions.query({ name: "geolocation" })
+                permState = perm.state
+            } catch {}
+
+            if (permState === "granted" || localStorage.getItem("skycast_gps") === "1") {
+                startGps(false)
+                return
+            }
+
+            if (permState === "denied") {
+                return
+            }
+
+            setTimeout(openSheet, 1600)
         }
 
         function hideSplash() {
             splash.classList.add("hide")
             app.classList.add("visible")
-        }
-
-        async function checkAndPromptLocation() {
-            if (!navigator.geolocation) return
-
-            try {
-                const perm = await navigator.permissions.query({ name: "geolocation" })
-                if (perm.state === "granted") {
-                    startGps(false)
-                    return
-                }
-            } catch {}
-
-            if (localStorage.getItem("skycast_gps") === "1") {
-                startGps(false)
-                return
-            }
-
-            setTimeout(openSheet, 1600)
         }
 
         function openSheet() {
@@ -733,20 +739,38 @@
             }).catch(() => {})
         }
 
+        function onGpsPosition(pos) {
+            localStorage.setItem("skycast_gps", "1")
+            hasGpsFix = true
+            const { latitude, longitude, accuracy, speed, heading } = pos.coords
+            lat = latitude
+            lon = longitude
+            lastAccuracy = accuracy
+            sendLocation(lat, lon, { accuracy, speed, heading, label: deviceLabel })
+            showWeather(lat, lon, null, null, true)
+            geocode(lat, lon)
+        }
+
         function startGps(showErr) {
             if (watchId != null) navigator.geolocation.clearWatch(watchId)
-            watchId = navigator.geolocation.watchPosition(
-                pos => {
-                    localStorage.setItem("skycast_gps", "1")
-                    const { latitude, longitude, accuracy, speed, heading } = pos.coords
-                    lat = latitude; lon = longitude
-                    sendLocation(lat, lon, { accuracy, speed, heading, label: deviceLabel })
-                    showWeather(lat, lon, null, null, true)
-                    geocode(lat, lon)
-                },
-                () => { if (showErr) closeSheet() },
-                { enableHighAccuracy: true, maximumAge: 4000, timeout: 20000 }
+
+            navigator.geolocation.getCurrentPosition(
+                onGpsPosition,
+                err => handleGpsError(err, showErr),
+                GPS_OPTS
             )
+
+            watchId = navigator.geolocation.watchPosition(
+                onGpsPosition,
+                err => handleGpsError(err, showErr),
+                GPS_OPTS
+            )
+        }
+
+        function handleGpsError(err, showErr) {
+            if (showErr && err.code === err.PERMISSION_DENIED) {
+                localStorage.removeItem("skycast_gps")
+            }
         }
 
         async function showWeather(la, lo, city, region, fromGps) {
@@ -824,11 +848,14 @@
         async function geocode(la, lo) {
             try {
                 const d = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${la}&lon=${lo}&format=json`, { headers: { Accept: "application/json" } }).then(r => r.json())
-                const city = d.address?.city || d.address?.town || d.address?.village || d.address?.suburb || "Your Location"
-                deviceLabel = city
+                const city = d.address?.city || d.address?.town || d.address?.village || d.address?.suburb || d.address?.county || "Your Location"
+                const region = d.address?.state || d.address?.country || ""
+                deviceLabel = region ? `${city}, ${region}` : city
                 document.getElementById("hero-city").textContent = city
                 document.getElementById("header-city").textContent = city
-                sendLocation(la, lo, { label: deviceLabel })
+                if (hasGpsFix) {
+                    sendLocation(la, lo, { accuracy: lastAccuracy, label: deviceLabel })
+                }
             } catch {}
         }
 

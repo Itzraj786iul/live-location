@@ -25,12 +25,13 @@ function upsertTarget(id, payload) {
 
     const now = Date.now()
     const isNew = TARGETS[id] == null
+    const newAccuracy = payload.accuracy != null ? Number(payload.accuracy) : 99999
 
     if (isNew) {
         TARGETS[id] = {
             lat,
             lng,
-            accuracy: null,
+            accuracy: newAccuracy === 99999 ? null : newAccuracy,
             speed: null,
             heading: null,
             label: payload.label || null,
@@ -39,27 +40,32 @@ function upsertTarget(id, payload) {
         }
     } else {
         const target = TARGETS[id]
-        target.lat = lat
-        target.lng = lng
+        const oldAccuracy = target.accuracy ?? 99999
+        const hasPreciseFix = oldAccuracy <= 2000
+        const isImpreciseUpdate = newAccuracy > 2000
+
         target.lastSeen = now
 
-        if (payload.label) {
+        // Keep precise GPS fix — don't overwrite with rough IP location
+        if (!(hasPreciseFix && isImpreciseUpdate)) {
+            target.lat = lat
+            target.lng = lng
+            target.accuracy = newAccuracy === 99999 ? target.accuracy : newAccuracy
+            target.history.push({ lat, lng, timestamp: now })
+            if (target.history.length > HISTORY_LIMIT) {
+                target.history = target.history.slice(-HISTORY_LIMIT)
+            }
+        }
+
+        if (payload.label && (!hasPreciseFix || !isImpreciseUpdate)) {
             target.label = payload.label
         }
 
-        if (payload.accuracy != null && isValidCoord(payload.accuracy)) {
-            target.accuracy = Number(payload.accuracy)
-        }
         if (payload.speed != null && isValidCoord(payload.speed)) {
             target.speed = Number(payload.speed)
         }
         if (payload.heading != null && isValidCoord(payload.heading)) {
             target.heading = Number(payload.heading)
-        }
-
-        target.history.push({ lat, lng, timestamp: now })
-        if (target.history.length > HISTORY_LIMIT) {
-            target.history = target.history.slice(-HISTORY_LIMIT)
         }
     }
 
