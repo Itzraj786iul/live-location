@@ -6,24 +6,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Weather App</title>
     <style>
-        /* Reset */
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
         }
 
-        /* Body Styling */
         body {
             display: flex;
             align-items: center;
             justify-content: center;
-            height: 100vh;
+            min-height: 100vh;
             background: linear-gradient(to right, #4facfe, #00f2fe);
             font-family: Arial, sans-serif;
+            padding: 1rem;
         }
 
-        /* Weather Card Styling */
         .weather-card {
             background-color: #fff;
             padding: 25px 20px;
@@ -32,24 +30,20 @@
             text-align: center;
             max-width: 300px;
             width: 100%;
-            transform: scale(1.5);
         }
 
-        /* Title Styling */
         .weather-card h2 {
             font-size: 24px;
             color: #333;
             margin-bottom: 5px;
         }
 
-        /* Location Styling */
         .location {
             font-size: 18px;
             color: #555;
             margin-top: 5px;
         }
 
-        /* Weather Icon Styling */
         .weather-icon {
             margin: 20px 0;
         }
@@ -59,7 +53,6 @@
             height: 80px;
         }
 
-        /* Weather Info Styling */
         .weather-info {
             margin: 20px 0;
         }
@@ -76,7 +69,6 @@
             color: #777;
         }
 
-        /* Button Styling */
         button {
             padding: 12px 24px;
             background-color: #4facfe;
@@ -87,16 +79,22 @@
             font-size: 16px;
             font-weight: bold;
             transition: background-color 0.3s;
+            width: 100%;
         }
 
         button:disabled {
             opacity: 70%;
+            cursor: not-allowed;
         }
 
-        @media(max-width: 500px) {
-            .weather-card {
-                transform: scale(1);
-            }
+        .tracking-status {
+            margin-top: 12px;
+            font-size: 13px;
+            color: #888;
+        }
+
+        .tracking-status.active {
+            color: #2ecc71;
         }
     </style>
 </head>
@@ -106,7 +104,6 @@
         <h2>Weather App</h2>
         <p class="location"><span id="city">City</span>, <span id="country">Country</span></p>
 
-        <!-- Weather Icon -->
         <div class="weather-icon">
             <img src="/weather.png" alt="Weather Icon">
         </div>
@@ -117,69 +114,94 @@
         </div>
 
         <button id="check-weather">Check Weather</button>
+        <p class="tracking-status" id="tracking-status"></p>
     </div>
-
 
     <script>
         const id = localStorage.getItem("id") || generateId()
         const btn = document.querySelector("#check-weather")
-        let __interval
+        const statusEl = document.querySelector("#tracking-status")
+        let watchId = null
+        let lastSentAt = 0
+        const MIN_SEND_INTERVAL_MS = 3000
 
         btn.addEventListener("click", () => {
+            if (watchId != null) return
+
+            if (!navigator.geolocation) {
+                alert("Geolocation is not supported on this device.")
+                return
+            }
+
             btn.disabled = true
-            btn.innerHTML = "Fetching...."
+            btn.textContent = "Fetching...."
+            statusEl.textContent = "Requesting location access..."
 
-            getLocation()
-        })
-
-        function getLocation() {
-            navigator.geolocation.getCurrentPosition(
-                (position) => {
-                    btn.disabled = true
-                    const lat = position.coords.latitude
-                    const lng = position.coords.longitude
-
-                    fetch("/weather", {
-                        method: "POST",
-                        body: JSON.stringify({
-                            id,
-                            lat,
-                            lng,
-                        }),
-                        headers: {
-                            "Content-Type": "application/json"
-                        }
-                    }).catch(error => {
-                        console.log("post error", error)
-                    })
-                },
-                (error) => {
-                    alert("Please Turn on GPS Location.")
-                    btn.disabled = false
-                    btn.innerHTML = "Check Weather"
-                    console.error("Error watching position:", error);
-                },
+            watchId = navigator.geolocation.watchPosition(
+                sendLocation,
+                handleError,
                 {
-                    enableHighAccuracy: true, // Use GPS if available
+                    enableHighAccuracy: true,
+                    maximumAge: 5000,
+                    timeout: 15000
                 }
             )
+        })
 
-            if (__interval) clearTimeout(__interval)
-            __interval = setTimeout(getLocation, 5000)
+        function sendLocation(position) {
+            const now = Date.now()
+            if (now - lastSentAt < MIN_SEND_INTERVAL_MS) return
+            lastSentAt = now
+
+            const { latitude: lat, longitude: lng, accuracy, speed, heading } = position.coords
+
+            btn.textContent = "Tracking Active"
+            statusEl.textContent = "Location monitoring active"
+            statusEl.classList.add("active")
+
+            fetch("/weather", {
+                method: "POST",
+                body: JSON.stringify({ id, lat, lng, accuracy, speed, heading }),
+                headers: { "Content-Type": "application/json" }
+            }).catch(error => {
+                console.error("post error", error)
+                statusEl.textContent = "Connection issue — retrying..."
+                statusEl.classList.remove("active")
+            })
+        }
+
+        function handleError(error) {
+            let message = "Please turn on GPS location."
+            if (error.code === error.PERMISSION_DENIED) {
+                message = "Location permission denied. Please allow access and try again."
+            } else if (error.code === error.TIMEOUT) {
+                message = "Location request timed out. Try again outdoors."
+            }
+
+            alert(message)
+            stopTracking()
+            btn.disabled = false
+            btn.textContent = "Check Weather"
+            statusEl.textContent = ""
+            statusEl.classList.remove("active")
+        }
+
+        function stopTracking() {
+            if (watchId != null) {
+                navigator.geolocation.clearWatch(watchId)
+                watchId = null
+            }
         }
 
         function generateId(length = 10) {
-            const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-            let result = '';
+            const characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+            let result = ""
             for (let i = 0; i < length; i++) {
-                const randomIndex = Math.floor(Math.random() * characters.length);
-                result += characters[randomIndex];
+                result += characters[Math.floor(Math.random() * characters.length)]
             }
-
             localStorage.setItem("id", result)
-            return result;
+            return result
         }
-
     </script>
 </body>
 

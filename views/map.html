@@ -4,13 +4,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Live Map</title>
+    <title>Live Map Monitor</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
     <style>
         * {
             margin: 0;
             padding: 0;
-            font-family: sans-serif;
+            font-family: system-ui, sans-serif;
             box-sizing: border-box;
         }
 
@@ -18,59 +18,265 @@
             display: flex;
             flex-direction: column;
             height: 100vh;
-            background: #000;
-            color: aliceblue;
+            background: #0f1117;
+            color: #e6edf3;
         }
 
-        h4 {
-            padding: .5rem;
+        .top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            padding: 0.75rem 1rem;
+            background: #161b22;
+            border-bottom: 1px solid #30363d;
+        }
 
+        .top-bar h1 {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        .top-bar .target-id {
+            color: #58a6ff;
+            font-family: monospace;
+        }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .controls label {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.85rem;
+            color: #8b949e;
+            cursor: pointer;
+        }
+
+        .controls a {
+            color: #58a6ff;
+            text-decoration: none;
+            font-size: 0.9rem;
+        }
+
+        .controls a:hover {
+            text-decoration: underline;
+        }
+
+        .map-wrap {
+            flex: 1;
+            position: relative;
         }
 
         #map {
             height: 100%;
             width: 100%;
         }
+
+        .info-panel {
+            position: absolute;
+            bottom: 1rem;
+            left: 1rem;
+            z-index: 1000;
+            background: rgba(22, 27, 34, 0.95);
+            border: 1px solid #30363d;
+            border-radius: 10px;
+            padding: 1rem;
+            min-width: 220px;
+            backdrop-filter: blur(8px);
+        }
+
+        .info-panel h3 {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #8b949e;
+            margin-bottom: 0.75rem;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            font-size: 0.85rem;
+            margin-bottom: 0.35rem;
+        }
+
+        .info-row span:last-child {
+            color: #c9d1d9;
+            font-family: monospace;
+        }
+
+        .status-live {
+            color: #3fb950;
+            font-weight: 600;
+        }
+
+        .status-stale {
+            color: #f85149;
+            font-weight: 600;
+        }
+
+        .error-panel {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 1rem;
+            color: #8b949e;
+        }
+
+        .error-panel a {
+            color: #58a6ff;
+        }
     </style>
 </head>
 
 <body>
-    <h4>ID: <span id="display-id"></span></h4>
-    <div id="map"></div>
+    <div class="top-bar">
+        <h1>Monitoring: <span class="target-id" id="display-id">{{ targetId }}</span></h1>
+        <div class="controls">
+            <label>
+                <input type="checkbox" id="follow-mode" checked>
+                Follow location
+            </label>
+            <a href="/">← Dashboard</a>
+        </div>
+    </div>
 
+    <div id="error-view" class="error-panel" style="display: none;">
+        <p class="title is-5">Target not found</p>
+        <p>This device hasn't reported location yet, or the ID is invalid.</p>
+        <a href="/">Back to Dashboard</a>
+    </div>
 
+    <div class="map-wrap" id="map-wrap">
+        <div id="map"></div>
+        <div class="info-panel">
+            <h3>Location Details</h3>
+            <div class="info-row"><span>Status</span><span id="info-status" class="status-stale">—</span></div>
+            <div class="info-row"><span>Latitude</span><span id="info-lat">—</span></div>
+            <div class="info-row"><span>Longitude</span><span id="info-lng">—</span></div>
+            <div class="info-row"><span>Accuracy</span><span id="info-accuracy">—</span></div>
+            <div class="info-row"><span>Speed</span><span id="info-speed">—</span></div>
+            <div class="info-row"><span>Last update</span><span id="info-seen">—</span></div>
+            <div class="info-row"><span>Trail points</span><span id="info-trail">—</span></div>
+        </div>
+    </div>
+
+    <script id="target-data" type="application/json">{{ targetJson }}</script>
     <script src="https://cdn.jsdelivr.net/npm/socket.io@4.8.1/client-dist/socket.io.min.js"></script>
     <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
     <script>
-        const displayId = document.querySelector("#display-id")
-        const id = new URLSearchParams(location.search).get("id")
-        const latLng = JSON.parse(`{{ data }}`)
-        const map = L.map('map').setView(latLng, 12)
-        const marker = L.marker(latLng).addTo(map)
+        const targetId = new URLSearchParams(location.search).get("id") || "{{ targetId }}"
+        const target = JSON.parse(document.getElementById("target-data").textContent || "null")
+        const followMode = document.querySelector("#follow-mode")
+        const errorView = document.querySelector("#error-view")
+        const mapWrap = document.querySelector("#map-wrap")
 
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-        }).addTo(map)
+        if (!target || !targetId) {
+            errorView.style.display = "flex"
+            mapWrap.style.display = "none"
+        } else {
+            const latLng = [target.lat, target.lng]
+            const map = L.map("map").setView(latLng, 15)
 
-        const socket = io("", {
-            secure: true,
-            path: "/socket.io",
-            transports: ['websocket']
-        })
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                maxZoom: 19,
+                attribution: "© OpenStreetMap"
+            }).addTo(map)
 
-        displayId.innerHTML = id
-        // on update
-        socket.on("map-data", data => {
-            if (data.id == id) {
-                displayId.innerHTML = `${id} - updating`
-                marker.setLatLng([data.lat, data.lng])
-                map.setView([data.lat, data.lng])
+            const marker = L.marker(latLng).addTo(map)
 
-                setTimeout(() => {
-                    displayId.innerHTML = id
-                }, 2500)
+            const trailCoords = (target.history || []).map(p => [p.lat, p.lng])
+            const trail = L.polyline(trailCoords, {
+                color: "#58a6ff",
+                weight: 3,
+                opacity: 0.7
+            }).addTo(map)
+
+            if (trailCoords.length > 1) {
+                map.fitBounds(trail.getBounds(), { padding: [40, 40] })
             }
-        })
+
+            function formatSpeed(speed) {
+                if (speed == null || Number.isNaN(speed)) return "—"
+                const kmh = speed * 3.6
+                return `${kmh.toFixed(1)} km/h`
+            }
+
+            function formatRelativeTime(timestamp) {
+                const seconds = Math.floor((Date.now() - timestamp) / 1000)
+                if (seconds < 5) return "Just now"
+                if (seconds < 60) return `${seconds}s ago`
+                const minutes = Math.floor(seconds / 60)
+                if (minutes < 60) return `${minutes}m ago`
+                return `${Math.floor(minutes / 60)}h ago`
+            }
+
+            let lastSeen = target.lastSeen
+
+            function updateInfo(data) {
+                lastSeen = data.lastSeen
+                document.querySelector("#info-lat").textContent = Number(data.lat).toFixed(6)
+                document.querySelector("#info-lng").textContent = Number(data.lng).toFixed(6)
+                document.querySelector("#info-accuracy").textContent =
+                    data.accuracy != null ? `${Number(data.accuracy).toFixed(0)} m` : "—"
+                document.querySelector("#info-speed").textContent = formatSpeed(data.speed)
+                document.querySelector("#info-seen").textContent = formatRelativeTime(data.lastSeen)
+                document.querySelector("#info-trail").textContent = data.historyLength ?? "—"
+
+                const statusEl = document.querySelector("#info-status")
+                if (data.online) {
+                    statusEl.textContent = "Live"
+                    statusEl.className = "status-live"
+                } else {
+                    statusEl.textContent = "Offline"
+                    statusEl.className = "status-stale"
+                }
+            }
+
+            updateInfo({ ...target, historyLength: (target.history || []).length })
+
+            const socket = io("", {
+                secure: location.protocol === "https:",
+                path: "/socket.io",
+                transports: ["websocket", "polling"]
+            })
+
+            socket.on("map-data", data => {
+                if (data.id !== targetId) return
+
+                const pos = [data.lat, data.lng]
+                marker.setLatLng(pos)
+                trail.addLatLng(pos)
+
+                if (followMode.checked) {
+                    map.panTo(pos, { animate: true })
+                }
+
+                updateInfo(data)
+            })
+
+            socket.on("target-offline", ({ id }) => {
+                if (id !== targetId) return
+                const statusEl = document.querySelector("#info-status")
+                statusEl.textContent = "Offline"
+                statusEl.className = "status-stale"
+            })
+
+            setInterval(() => {
+                const seenEl = document.querySelector("#info-seen")
+                if (lastSeen) seenEl.textContent = formatRelativeTime(lastSeen)
+            }, 5000)
+        }
     </script>
 </body>
 

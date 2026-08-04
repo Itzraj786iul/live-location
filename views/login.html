@@ -23,6 +23,9 @@
 <body>
     <form action="/login" method="post">
         <h1 class="title">Login</h1>
+        {{ if(error) }}
+        <p class="notification is-danger is-light p-2 mb-3">Invalid username or password</p>
+        {{/}}
 
         <div class="field">
             <input type="text" class="input" placeholder="Username" required name="username">

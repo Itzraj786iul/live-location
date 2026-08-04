@@ -4,43 +4,368 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Home</title>
+    <title>Monitoring Dashboard</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bulma/1.0.2/css/bulma.min.css">
+    <style>
+        body {
+            background: #0f1117;
+            min-height: 100vh;
+        }
+
+        .navbar {
+            background: #161b22 !important;
+            border-bottom: 1px solid #30363d;
+        }
+
+        .navbar .title,
+        .navbar .subtitle {
+            color: #e6edf3 !important;
+        }
+
+        .panel {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 12px;
+            color: #e6edf3;
+        }
+
+        .panel-heading {
+            background: #21262d;
+            border-bottom: 1px solid #30363d;
+            color: #e6edf3;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .tracking-url {
+            background: #0d1117;
+            border: 1px solid #30363d;
+            color: #58a6ff;
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            word-break: break-all;
+            font-family: monospace;
+            font-size: 0.9rem;
+        }
+
+        .target-card {
+            background: #21262d;
+            border: 1px solid #30363d;
+            border-radius: 10px;
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            transition: border-color 0.2s;
+        }
+
+        .target-card:hover {
+            border-color: #58a6ff;
+        }
+
+        .target-card.is-offline {
+            opacity: 0.65;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            padding: 0.2rem 0.6rem;
+            border-radius: 999px;
+        }
+
+        .status-badge.online {
+            background: rgba(46, 160, 67, 0.15);
+            color: #3fb950;
+        }
+
+        .status-badge.offline {
+            background: rgba(248, 81, 73, 0.15);
+            color: #f85149;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        .status-badge.online .status-dot {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        .meta-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 0.5rem;
+            margin-top: 0.75rem;
+            font-size: 0.85rem;
+            color: #8b949e;
+        }
+
+        .meta-grid strong {
+            color: #c9d1d9;
+            display: block;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 3rem 1rem;
+            color: #8b949e;
+        }
+
+        .stat-box {
+            background: #21262d;
+            border: 1px solid #30363d;
+            border-radius: 10px;
+            padding: 1rem;
+            text-align: center;
+        }
+
+        .stat-box .value {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: #58a6ff;
+        }
+
+        .stat-box .label {
+            font-size: 0.8rem;
+            color: #8b949e;
+            text-transform: uppercase;
+        }
+    </style>
 </head>
 
 <body>
-    <header class="has-background-black p-3 has-text-centered">
-        <h1 class="title is-4 mb-2">Live Location Tracker</h1>
-        <a href="http://madhanmaaz.netlify.app/" class="is-block mb-2">Created by madhanmaaz</a>
-        <p class="is-block">Send to Target: <code>{{ global.remoteURL }}/weather</code></p>
-    </header>
+    <nav class="navbar p-4">
+        <div class="container is-fluid">
+            <div>
+                <h1 class="title is-4 mb-1">Live Location Monitor</h1>
+                <p class="subtitle is-6">Real-time GPS tracking dashboard</p>
+            </div>
+            <form action="/logout" method="post">
+                <button type="submit" class="button is-small is-light is-outlined">Logout</button>
+            </form>
+        </div>
+    </nav>
 
-    <section id="tar-content" class="container is-widescreen p-2 is-flex is-flex-direction-column is-gap-1">
-        <h1 class="title is-5">Targets</h1>
+    <section class="section pt-4">
+        <div class="container is-widescreen">
+            <div class="columns is-multiline mb-5">
+                <div class="column is-4">
+                    <div class="stat-box">
+                        <div class="value" id="total-count">{{ targets.length }}</div>
+                        <div class="label">Total Targets</div>
+                    </div>
+                </div>
+                <div class="column is-4">
+                    <div class="stat-box">
+                        <div class="value" id="online-count">0</div>
+                        <div class="label">Online Now</div>
+                    </div>
+                </div>
+                <div class="column is-4">
+                    <div class="stat-box">
+                        <div class="value" id="offline-count">0</div>
+                        <div class="label">Offline</div>
+                    </div>
+                </div>
+            </div>
 
-        {{ for(value, key in TARGETS) }}
-        <a href="/map?id={{ key }}" class="button is-fullwidth">
-            {{ key }}
-        </a>
-        {{/}}
+            <div class="panel mb-5">
+                <div class="panel-heading">
+                    <strong>Tracking Link</strong>
+                </div>
+                <div class="panel-block is-flex is-flex-direction-column is-align-items-stretch">
+                    <p class="mb-3 has-text-grey-light">Send this link to a device you want to monitor:</p>
+                    <div class="is-flex is-align-items-center is-flex-wrap-wrap" style="gap: 0.75rem;">
+                        <code class="tracking-url is-flex-grow-1" id="tracking-url">{{ trackingUrl }}</code>
+                        <button class="button is-link is-light" id="copy-url">Copy Link</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-heading is-flex is-justify-content-space-between is-align-items-center">
+                    <strong>Active Targets</strong>
+                    <span class="tag is-info is-light" id="live-indicator">Live</span>
+                </div>
+                <div class="panel-block is-flex-direction-column is-align-items-stretch p-4" id="targets-list">
+                    {{ if(targets.length === 0) }}
+                    <div class="empty-state" id="empty-state">
+                        <p class="title is-5 has-text-grey">No targets yet</p>
+                        <p>Share the tracking link above. Devices will appear here once they start sending location.</p>
+                    </div>
+                    {{/}}
+
+                    {{ for(target, index in targets) }}
+                    <div class="target-card {{ target.online ? '' : 'is-offline' }}" data-id="{{ target.id }}">
+                        <div class="is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap" style="gap: 0.5rem;">
+                            <div>
+                                <strong style="color: #e6edf3; font-size: 1.05rem;">{{ target.id }}</strong>
+                                <span class="status-badge {{ target.online ? 'online' : 'offline' }} ml-2">
+                                    <span class="status-dot"></span>
+                                    {{ target.online ? 'Online' : 'Offline' }}
+                                </span>
+                            </div>
+                            <a href="/map?id={{ target.id }}" class="button is-small is-link">View Map</a>
+                        </div>
+                        <div class="meta-grid">
+                            <div><strong>Latitude</strong><span class="meta-lat">{{ target.lat.toFixed(6) }}</span></div>
+                            <div><strong>Longitude</strong><span class="meta-lng">{{ target.lng.toFixed(6) }}</span></div>
+                            <div><strong>Last Seen</strong><span class="meta-seen" data-ts="{{ target.lastSeen }}">—</span></div>
+                            <div><strong>Accuracy</strong><span class="meta-accuracy">{{ target.accuracy != null ? target.accuracy.toFixed(0) + ' m' : '—' }}</span></div>
+                        </div>
+                    </div>
+                    {{/}}
+                </div>
+            </div>
+        </div>
     </section>
 
     <script src="https://cdn.jsdelivr.net/npm/socket.io@4.8.1/client-dist/socket.io.min.js"></script>
     <script>
-        const content = document.querySelector("#tar-content")
+        const targetsList = document.querySelector("#targets-list")
+        const emptyState = document.querySelector("#empty-state")
+        const trackingUrl = document.querySelector("#tracking-url")
+        const copyBtn = document.querySelector("#copy-url")
+        const onlineCountEl = document.querySelector("#online-count")
+        const offlineCountEl = document.querySelector("#offline-count")
+        const totalCountEl = document.querySelector("#total-count")
+        const liveIndicator = document.querySelector("#live-indicator")
+
         const socket = io("", {
-            secure: true,
+            secure: location.protocol === "https:",
             path: "/socket.io",
-            transports: ['websocket']
+            transports: ["websocket", "polling"]
         })
 
-        socket.on("user-connected", newId => {
-            const a = document.createElement('a')
-            a.href = `/map?id=${newId}`
-            a.className = "button is-fullwidth"
-            a.innerText = newId
-            content.appendChild(a)
+        function formatRelativeTime(timestamp) {
+            const seconds = Math.floor((Date.now() - timestamp) / 1000)
+            if (seconds < 5) return "Just now"
+            if (seconds < 60) return `${seconds}s ago`
+            const minutes = Math.floor(seconds / 60)
+            if (minutes < 60) return `${minutes}m ago`
+            const hours = Math.floor(minutes / 60)
+            return `${hours}h ago`
+        }
+
+        function updateRelativeTimes() {
+            document.querySelectorAll(".meta-seen").forEach(el => {
+                const ts = Number(el.dataset.ts)
+                if (ts) el.textContent = formatRelativeTime(ts)
+            })
+        }
+
+        function updateStats() {
+            const cards = document.querySelectorAll(".target-card")
+            let online = 0
+            cards.forEach(card => {
+                if (card.querySelector(".status-badge.online")) online++
+            })
+            const total = cards.length
+            onlineCountEl.textContent = online
+            offlineCountEl.textContent = total - online
+            totalCountEl.textContent = total
+        }
+
+        function hideEmptyState() {
+            if (emptyState) emptyState.remove()
+        }
+
+        function getOrCreateCard(id) {
+            let card = document.querySelector(`.target-card[data-id="${id}"]`)
+            if (card) return card
+
+            hideEmptyState()
+            card = document.createElement("div")
+            card.className = "target-card"
+            card.dataset.id = id
+            card.innerHTML = `
+                <div class="is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap" style="gap: 0.5rem;">
+                    <div>
+                        <strong style="color: #e6edf3; font-size: 1.05rem;">${id}</strong>
+                        <span class="status-badge online ml-2">
+                            <span class="status-dot"></span>
+                            Online
+                        </span>
+                    </div>
+                    <a href="/map?id=${id}" class="button is-small is-link">View Map</a>
+                </div>
+                <div class="meta-grid">
+                    <div><strong>Latitude</strong><span class="meta-lat">—</span></div>
+                    <div><strong>Longitude</strong><span class="meta-lng">—</span></div>
+                    <div><strong>Last Seen</strong><span class="meta-seen">—</span></div>
+                    <div><strong>Accuracy</strong><span class="meta-accuracy">—</span></div>
+                </div>
+            `
+            targetsList.appendChild(card)
+            return card
+        }
+
+        function updateCard(data) {
+            const card = getOrCreateCard(data.id)
+            card.classList.toggle("is-offline", !data.online)
+
+            const badge = card.querySelector(".status-badge")
+            badge.className = `status-badge ${data.online ? "online" : "offline"} ml-2`
+            badge.innerHTML = `<span class="status-dot"></span>${data.online ? "Online" : "Offline"}`
+
+            card.querySelector(".meta-lat").textContent = Number(data.lat).toFixed(6)
+            card.querySelector(".meta-lng").textContent = Number(data.lng).toFixed(6)
+            card.querySelector(".meta-seen").dataset.ts = data.lastSeen
+            card.querySelector(".meta-seen").textContent = formatRelativeTime(data.lastSeen)
+            card.querySelector(".meta-accuracy").textContent =
+                data.accuracy != null ? `${Number(data.accuracy).toFixed(0)} m` : "—"
+
+            updateStats()
+        }
+
+        copyBtn.addEventListener("click", async () => {
+            try {
+                await navigator.clipboard.writeText(trackingUrl.textContent.trim())
+                copyBtn.textContent = "Copied!"
+                setTimeout(() => { copyBtn.textContent = "Copy Link" }, 2000)
+            } catch {
+                copyBtn.textContent = "Copy failed"
+            }
         })
+
+        socket.on("connect", () => {
+            liveIndicator.textContent = "Live"
+            liveIndicator.className = "tag is-success is-light"
+        })
+
+        socket.on("disconnect", () => {
+            liveIndicator.textContent = "Disconnected"
+            liveIndicator.className = "tag is-danger is-light"
+        })
+
+        socket.on("user-connected", updateCard)
+        socket.on("map-data", updateCard)
+
+        socket.on("target-offline", ({ id }) => {
+            const card = document.querySelector(`.target-card[data-id="${id}"]`)
+            if (!card) return
+            card.classList.add("is-offline")
+            const badge = card.querySelector(".status-badge")
+            badge.className = "status-badge offline ml-2"
+            badge.innerHTML = `<span class="status-dot"></span>Offline`
+            updateStats()
+        })
+
+        updateRelativeTimes()
+        updateStats()
+        setInterval(updateRelativeTimes, 5000)
     </script>
 </body>
 

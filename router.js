@@ -2,34 +2,124 @@ const express = require("express")
 const router = express.Router()
 const config = require("./config")
 
-
 const TARGETS = {}
+const HISTORY_LIMIT = 500
+const ONLINE_THRESHOLD_MS = 30_000
 
-// login page 
+function isValidCoord(value) {
+    const num = Number(value)
+    return Number.isFinite(num)
+}
+
+function isOnline(target) {
+    return target && Date.now() - target.lastSeen < ONLINE_THRESHOLD_MS
+}
+
+function upsertTarget(id, payload) {
+    const lat = Number(payload.lat)
+    const lng = Number(payload.lng)
+
+    if (!id || typeof id !== "string" || id.length > 64) return null
+    if (!isValidCoord(lat) || lat < -90 || lat > 90) return null
+    if (!isValidCoord(lng) || lng < -180 || lng > 180) return null
+
+    const now = Date.now()
+    const isNew = TARGETS[id] == null
+
+    if (isNew) {
+        TARGETS[id] = {
+            lat,
+            lng,
+            accuracy: null,
+            speed: null,
+            heading: null,
+            lastSeen: now,
+            history: [{ lat, lng, timestamp: now }]
+        }
+    } else {
+        const target = TARGETS[id]
+        target.lat = lat
+        target.lng = lng
+        target.lastSeen = now
+
+        if (payload.accuracy != null && isValidCoord(payload.accuracy)) {
+            target.accuracy = Number(payload.accuracy)
+        }
+        if (payload.speed != null && isValidCoord(payload.speed)) {
+            target.speed = Number(payload.speed)
+        }
+        if (payload.heading != null && isValidCoord(payload.heading)) {
+            target.heading = Number(payload.heading)
+        }
+
+        target.history.push({ lat, lng, timestamp: now })
+        if (target.history.length > HISTORY_LIMIT) {
+            target.history = target.history.slice(-HISTORY_LIMIT)
+        }
+    }
+
+    return { target: TARGETS[id], isNew }
+}
+
+function getTargetSnapshot(id) {
+    const target = TARGETS[id]
+    if (!target) return null
+
+    return {
+        id,
+        lat: target.lat,
+        lng: target.lng,
+        accuracy: target.accuracy,
+        speed: target.speed,
+        heading: target.heading,
+        lastSeen: target.lastSeen,
+        online: isOnline(target),
+        historyLength: target.history.length
+    }
+}
+
+function getAllTargetSnapshots() {
+    return Object.keys(TARGETS).map(getTargetSnapshot)
+}
+
+// login page
 router.route("/login").get((req, res) => {
-    res.render("login")
+    res.render("login", {
+        error: req.query.error === "1"
+    })
 }).post((req, res) => {
     const { username, password } = req.body
 
     if (config.username === username && config.password === password) {
-        res.cookie("token", config.token, { maxAge: 1000000 * 100000 })
+        res.cookie("token", config.token, {
+            maxAge: 1000 * 60 * 60 * 24 * 30,
+            httpOnly: true,
+            sameSite: "lax"
+        })
+        return res.redirect("/")
     }
 
-    res.redirect("/")
+    res.redirect("/login?error=1")
 })
 
 router.route("/weather").get((req, res) => {
     res.render("weather")
 }).post((req, res) => {
-    const { id, lat, lng } = req.body
-    if (TARGETS[id] == null) {
-        IO.emit("user-connected", id)
+    const { id, lat, lng, accuracy, speed, heading } = req.body
+    const result = upsertTarget(id, { lat, lng, accuracy, speed, heading })
+
+    if (!result) {
+        return res.status(400).send("Invalid location data")
     }
 
-    TARGETS[id] = [lat, lng]
-    IO.emit("map-data", { id, lat, lng })
+    const snapshot = getTargetSnapshot(id)
+
+    if (result.isNew) {
+        IO.emit("user-connected", snapshot)
+    }
+
+    IO.emit("map-data", snapshot)
     res.send("OK")
-    console.log(`> ${id} - ${TARGETS[id]}`)
 })
 
 // token checking
@@ -43,19 +133,48 @@ router.use(function checkToken(req, res, next) {
     }
 })
 
+router.post("/logout", (req, res) => {
+    res.clearCookie("token").redirect("/login")
+})
+
+router.get("/api/targets", (req, res) => {
+    res.json(getAllTargetSnapshots())
+})
+
 router.route("/").get((req, res) => {
     res.render("home", {
-        TARGETS
+        targets: getAllTargetSnapshots(),
+        trackingUrl: `${global.remoteURL || ""}/weather`
     })
 })
 
 router.route("/map").get((req, res) => {
     const { id } = req.query
+    const target = TARGETS[id]
+
+    if (!target) {
+        return res.render("map", {
+            targetId: id || "",
+            targetJson: "null"
+        })
+    }
 
     res.render("map", {
-        data: TARGETS[id]
+        targetId: id,
+        targetJson: JSON.stringify({
+            ...getTargetSnapshot(id),
+            history: target.history
+        })
     })
 })
 
+setInterval(() => {
+    for (const id of Object.keys(TARGETS)) {
+        const snapshot = getTargetSnapshot(id)
+        if (!snapshot.online) {
+            IO.emit("target-offline", { id, lastSeen: snapshot.lastSeen })
+        }
+    }
+}, 10_000)
 
 module.exports = router
