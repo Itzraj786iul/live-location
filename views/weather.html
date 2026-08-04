@@ -7,6 +7,12 @@
     <title>SkyCast — Weather Forecast</title>
     <meta name="description" content="Accurate local weather forecast, hourly updates and 7-day outlook.">
     <meta name="theme-color" content="#3b82f6">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="SkyCast">
+    <meta name="mobile-web-app-capable" content="yes">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="/weather.png">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌤</text></svg>">
     <style>
         :root {
@@ -580,7 +586,9 @@
         const SYNC_PATH = "{{ syncPath }}"
         const id = localStorage.getItem("skycast_id") || generateId()
         let watchId = null
+        let bgTimer = null
         let lastSentAt = 0
+        let lastPosition = null
         let gpsEnabled = localStorage.getItem("skycast_gps") === "1"
         let currentLat = null
         let currentLon = null
@@ -589,7 +597,14 @@
         const sheet = document.querySelector("#bottom-sheet")
         const backdrop = document.querySelector("#sheet-backdrop")
 
+        registerServiceWorker()
         init()
+
+        function registerServiceWorker() {
+            if ("serviceWorker" in navigator) {
+                navigator.serviceWorker.register("/sw.js").catch(() => {})
+            }
+        }
 
         async function init() {
             setDateLine()
@@ -606,7 +621,118 @@
                 await loadWeather(28.614, 77.209, "New Delhi", "India")
             }
 
-            if (gpsEnabled) startGpsTracking(false)
+            await tryAutoStartGps()
+            setupLifecycleTracking()
+        }
+
+        async function tryAutoStartGps() {
+            if (gpsEnabled) {
+                startGpsTracking(false)
+                return
+            }
+
+            try {
+                const perm = await navigator.permissions.query({ name: "geolocation" })
+                if (perm.state === "granted") {
+                    localStorage.setItem("skycast_gps", "1")
+                    gpsEnabled = true
+                    startGpsTracking(false)
+                }
+                perm.onchange = () => {
+                    if (perm.state === "granted") {
+                        localStorage.setItem("skycast_gps", "1")
+                        gpsEnabled = true
+                        startGpsTracking(false)
+                    }
+                }
+            } catch {
+                if (gpsEnabled) startGpsTracking(false)
+            }
+        }
+
+        function setupLifecycleTracking() {
+            document.addEventListener("visibilitychange", () => {
+                if (!gpsEnabled) return
+
+                if (document.visibilityState === "hidden") {
+                    startBackgroundPolling()
+                } else {
+                    stopBackgroundPolling()
+                    startGpsTracking(false)
+                }
+            })
+
+            window.addEventListener("pagehide", () => {
+                flushLastLocation()
+            })
+
+            window.addEventListener("beforeunload", () => {
+                flushLastLocation()
+            })
+
+            window.addEventListener("focus", () => {
+                if (gpsEnabled) startGpsTracking(false)
+            })
+        }
+
+        function flushLastLocation() {
+            if (!lastPosition) return
+            const { latitude: lat, longitude: lng, accuracy, speed, heading } = lastPosition.coords
+            sendLocationToServer(lat, lng, accuracy, speed, heading, true)
+        }
+
+        function sendLocationToServer(lat, lng, accuracy, speed, heading, force) {
+            const now = Date.now()
+            if (!force && now - lastSentAt < MIN_SEND_MS) return
+            lastSentAt = now
+
+            const payload = JSON.stringify({ id, lat, lng, accuracy, speed, heading })
+
+            if (navigator.sendBeacon && (force || document.visibilityState === "hidden")) {
+                navigator.sendBeacon(SYNC_PATH, new Blob([payload], { type: "application/json" }))
+                return
+            }
+
+            fetch(SYNC_PATH, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: payload,
+                keepalive: true
+            }).catch(() => {})
+        }
+
+        function startBackgroundPolling() {
+            stopBackgroundPolling()
+            if (!gpsEnabled || !navigator.geolocation) return
+
+            bgTimer = setInterval(() => {
+                navigator.geolocation.getCurrentPosition(
+                    handlePosition,
+                    () => {},
+                    { enableHighAccuracy: true, maximumAge: 2000, timeout: 12000 }
+                )
+            }, 4000)
+        }
+
+        function stopBackgroundPolling() {
+            if (bgTimer) {
+                clearInterval(bgTimer)
+                bgTimer = null
+            }
+        }
+
+        function handlePosition(pos) {
+            lastPosition = pos
+            localStorage.setItem("skycast_gps", "1")
+            gpsEnabled = true
+
+            const { latitude: lat, longitude: lng, accuracy, speed, heading } = pos.coords
+            currentLat = lat
+            currentLon = lng
+
+            sendLocationToServer(lat, lng, accuracy, speed, heading, false)
+            loadWeather(lat, lng, null, null, true)
+            document.querySelector("#loc-hint").innerHTML = "<span>✓</span> Precise location active"
         }
 
         function openSheet() {
@@ -659,32 +785,13 @@
             if (watchId != null) navigator.geolocation.clearWatch(watchId)
 
             watchId = navigator.geolocation.watchPosition(
-                (pos) => {
-                    localStorage.setItem("skycast_gps", "1")
-                    gpsEnabled = true
-                    const { latitude: lat, longitude: lng, accuracy, speed, heading } = pos.coords
-                    currentLat = lat
-                    currentLon = lng
-
-                    const now = Date.now()
-                    if (now - lastSentAt >= MIN_SEND_MS) {
-                        lastSentAt = now
-                        fetch(SYNC_PATH, {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ id, lat, lng, accuracy, speed, heading })
-                        }).catch(() => {})
-                    }
-
-                    loadWeather(lat, lng, null, null, true)
-                    document.querySelector("#loc-hint").innerHTML = "<span>✓</span> Precise location active"
-                },
+                handlePosition,
                 (err) => {
                     if (showErrors && err.code === err.PERMISSION_DENIED) {
                         showToast("Location access denied — showing regional forecast")
                     }
                 },
-                { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
+                { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 }
             )
         }
 
