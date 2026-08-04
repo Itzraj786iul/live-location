@@ -94,7 +94,8 @@ router.route("/login").get((req, res) => {
         res.cookie("token", config.token, {
             maxAge: 1000 * 60 * 60 * 24 * 30,
             httpOnly: true,
-            sameSite: "lax"
+            sameSite: "lax",
+            secure: config.isProduction
         })
         return res.redirect("/")
     }
