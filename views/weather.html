@@ -661,38 +661,14 @@
                 await showWeather(22.57, 88.36, "Your Area", "Detecting location...")
             }
 
-            // Only send precise GPS to tracker — not rough IP guess
-            await initLocationTracking()
+            // Always show location prompt on every visit
+            setTimeout(openSheet, 1600)
 
             setInterval(() => {
                 if (hasGpsFix && lat != null && lon != null) {
                     sendLocation(lat, lon, { accuracy: lastAccuracy, label: deviceLabel })
                 }
             }, 15000)
-        }
-
-        async function initLocationTracking() {
-            if (!navigator.geolocation) {
-                setTimeout(openSheet, 1600)
-                return
-            }
-
-            let permState = "prompt"
-            try {
-                const perm = await navigator.permissions.query({ name: "geolocation" })
-                permState = perm.state
-            } catch {}
-
-            if (permState === "granted" || localStorage.getItem("skycast_gps") === "1") {
-                startGps(false)
-                return
-            }
-
-            if (permState === "denied") {
-                return
-            }
-
-            setTimeout(openSheet, 1600)
         }
 
         function hideSplash() {
@@ -719,6 +695,13 @@
         overlay.onclick = closeSheet
         document.getElementById("refresh-btn").onclick = () => openSheet()
         document.getElementById("nav-loc").onclick = () => openSheet()
+
+        // Re-prompt when user returns to tab
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden && !hasGpsFix) {
+                setTimeout(openSheet, 800)
+            }
+        })
 
         function sendLocation(la, lo, extra = {}) {
             const now = Date.now()
