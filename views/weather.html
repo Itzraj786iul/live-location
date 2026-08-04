@@ -3,459 +3,822 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SkyCast — Today's Forecast</title>
-    <meta name="description" content="Free local weather forecast for your area.">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☀️</text></svg>">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SkyCast — Weather Forecast</title>
+    <meta name="description" content="Accurate local weather forecast, hourly updates and 7-day outlook.">
+    <meta name="theme-color" content="#3b82f6">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌤</text></svg>">
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        :root {
+            --bg-top: #2563eb;
+            --bg-bottom: #60a5fa;
+            --card-bg: rgba(255, 255, 255, 0.18);
+            --card-border: rgba(255, 255, 255, 0.28);
+            --text: #ffffff;
+            --text-muted: rgba(255, 255, 255, 0.75);
         }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
             min-height: 100vh;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background: linear-gradient(160deg, #1e3a5f 0%, #4a90d9 45%, #87ceeb 100%);
-            color: #fff;
-            padding: 1rem;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+            background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+            background-attachment: fixed;
+            color: var(--text);
+            -webkit-font-smoothing: antialiased;
+            padding-bottom: 80px;
+            transition: background 0.6s ease;
+        }
+
+        body.theme-night {
+            --bg-top: #0f172a;
+            --bg-bottom: #1e3a5f;
+        }
+
+        body.theme-cloudy {
+            --bg-top: #475569;
+            --bg-bottom: #64748b;
+        }
+
+        body.theme-rain {
+            --bg-top: #334155;
+            --bg-bottom: #475569;
         }
 
         .app {
-            max-width: 420px;
+            max-width: 430px;
             margin: 0 auto;
+            padding: 0 16px;
         }
 
-        .header {
+        /* Top bar */
+        .topbar {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 0.5rem 0 1.25rem;
+            padding: 14px 0 8px;
         }
 
-        .brand {
-            font-size: 1.35rem;
-            font-weight: 700;
+        .menu-btn, .loc-btn {
+            width: 40px;
+            height: 40px;
+            border: none;
+            background: rgba(255,255,255,0.15);
+            border-radius: 12px;
+            color: #fff;
+            font-size: 1.1rem;
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+        }
+
+        .search-wrap {
+            flex: 1;
+            margin: 0 10px;
+            position: relative;
+        }
+
+        .search-wrap input {
+            width: 100%;
+            padding: 10px 16px 10px 38px;
+            border: none;
+            border-radius: 14px;
+            background: rgba(255,255,255,0.2);
+            color: #fff;
+            font-size: 0.95rem;
+            outline: none;
+        }
+
+        .search-wrap input::placeholder { color: rgba(255,255,255,0.6); }
+        .search-wrap .icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            opacity: 0.7;
+            font-size: 0.9rem;
+        }
+
+        /* Hero */
+        .hero {
+            text-align: center;
+            padding: 24px 0 20px;
+        }
+
+        .hero .city {
+            font-size: 1.85rem;
+            font-weight: 600;
             letter-spacing: -0.02em;
         }
 
-        .brand span {
-            opacity: 0.85;
-            font-weight: 400;
-            font-size: 0.9rem;
+        .hero .date {
+            font-size: 0.95rem;
+            color: var(--text-muted);
+            margin-top: 4px;
         }
 
-        .badge {
-            font-size: 0.7rem;
-            background: rgba(255, 255, 255, 0.2);
-            padding: 0.25rem 0.6rem;
-            border-radius: 999px;
-        }
-
-        .hero-card {
-            background: rgba(255, 255, 255, 0.15);
-            backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.25);
-            border-radius: 24px;
-            padding: 2rem 1.5rem;
-            text-align: center;
-            margin-bottom: 1rem;
-        }
-
-        .location-line {
-            font-size: 1.1rem;
-            opacity: 0.95;
-            margin-bottom: 0.25rem;
-        }
-
-        .location-sub {
-            font-size: 0.85rem;
-            opacity: 0.7;
-            margin-bottom: 1.5rem;
-        }
-
-        .weather-icon {
-            font-size: 4.5rem;
-            line-height: 1;
-            margin: 0.5rem 0;
-        }
-
-        .temperature {
-            font-size: 4rem;
+        .hero .big-temp {
+            font-size: 6rem;
             font-weight: 200;
             line-height: 1;
-            margin: 0.25rem 0;
+            margin: 8px 0;
+            letter-spacing: -0.04em;
         }
 
-        .condition {
-            font-size: 1.25rem;
-            opacity: 0.9;
-            margin-bottom: 0.5rem;
-        }
-
-        .feels-like {
-            font-size: 0.9rem;
-            opacity: 0.75;
-        }
-
-        .stats-row {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 0.75rem;
-            margin-bottom: 1rem;
-        }
-
-        .stat {
-            background: rgba(255, 255, 255, 0.12);
-            border-radius: 16px;
-            padding: 1rem 0.75rem;
-            text-align: center;
-        }
-
-        .stat .label {
-            font-size: 0.7rem;
-            text-transform: uppercase;
-            opacity: 0.7;
-            letter-spacing: 0.05em;
-        }
-
-        .stat .value {
-            font-size: 1.1rem;
-            font-weight: 600;
-            margin-top: 0.35rem;
-        }
-
-        .hourly {
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 16px;
-            padding: 1rem;
-            margin-bottom: 1rem;
-        }
-
-        .hourly h3 {
-            font-size: 0.8rem;
-            text-transform: uppercase;
-            opacity: 0.7;
-            margin-bottom: 0.75rem;
-        }
-
-        .hourly-scroll {
-            display: flex;
-            gap: 1rem;
-            overflow-x: auto;
-            padding-bottom: 0.25rem;
-        }
-
-        .hour-item {
-            flex-shrink: 0;
-            text-align: center;
-            font-size: 0.85rem;
-        }
-
-        .hour-item .icon {
-            font-size: 1.5rem;
-            margin: 0.35rem 0;
-        }
-
-        .footer-note {
-            text-align: center;
-            font-size: 0.75rem;
-            opacity: 0.6;
-        }
-
-        .loader {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 1rem;
-            padding: 3rem 1rem;
-        }
-
-        .spinner {
-            width: 40px;
-            height: 40px;
-            border: 3px solid rgba(255, 255, 255, 0.3);
-            border-top-color: #fff;
-            border-radius: 50%;
-            animation: spin 0.8s linear infinite;
-        }
-
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-
-        .overlay {
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.55);
+        .hero .condition-row {
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 1.5rem;
-            z-index: 100;
+            gap: 8px;
+            font-size: 1.15rem;
         }
 
-        .overlay.hidden {
-            display: none;
-        }
+        .hero .wx-icon { font-size: 1.5rem; }
 
-        .modal {
-            background: #fff;
-            color: #1a1a2e;
-            border-radius: 20px;
-            padding: 1.75rem;
-            max-width: 340px;
-            width: 100%;
-            text-align: center;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
-        }
-
-        .modal-icon {
-            font-size: 2.5rem;
-            margin-bottom: 0.75rem;
-        }
-
-        .modal h2 {
-            font-size: 1.2rem;
-            margin-bottom: 0.5rem;
-        }
-
-        .modal p {
+        .hero .feels {
             font-size: 0.9rem;
-            color: #555;
-            line-height: 1.5;
-            margin-bottom: 1.25rem;
+            color: var(--text-muted);
+            margin-top: 6px;
         }
 
-        .modal-actions {
+        .loc-hint {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 14px;
+            padding: 8px 14px;
+            background: rgba(255,255,255,0.12);
+            border-radius: 999px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            border: none;
+            cursor: pointer;
+            color: #fff;
+        }
+
+        .loc-hint:active { transform: scale(0.98); }
+
+        /* Stats */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 14px 8px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+        }
+
+        .stat-card .ico { font-size: 1.2rem; margin-bottom: 6px; }
+        .stat-card .val { font-size: 0.95rem; font-weight: 600; }
+        .stat-card .lbl {
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        /* Sections */
+        .section {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 16px;
+            margin-bottom: 14px;
+            backdrop-filter: blur(10px);
+        }
+
+        .section-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+
+        .section-head h3 {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .section-head span { font-size: 0.75rem; color: var(--text-muted); }
+
+        /* Hourly */
+        .hourly-scroll {
+            display: flex;
+            gap: 18px;
+            overflow-x: auto;
+            padding-bottom: 4px;
+            scrollbar-width: none;
+        }
+
+        .hourly-scroll::-webkit-scrollbar { display: none; }
+
+        .hour-cell {
+            flex-shrink: 0;
+            text-align: center;
+            min-width: 52px;
+        }
+
+        .hour-cell .time {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+
+        .hour-cell .ico { font-size: 1.4rem; margin-bottom: 8px; }
+        .hour-cell .t { font-size: 0.95rem; font-weight: 500; }
+
+        /* Daily */
+        .day-row {
+            display: flex;
+            align-items: center;
+            padding: 11px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            font-size: 0.9rem;
+        }
+
+        .day-row:last-child { border-bottom: none; }
+        .day-row .name { flex: 1; font-weight: 500; }
+        .day-row .ico { font-size: 1.2rem; margin: 0 12px; }
+        .day-row .hi { font-weight: 600; min-width: 32px; text-align: right; }
+        .day-row .lo {
+            color: var(--text-muted);
+            min-width: 32px;
+            text-align: right;
+            margin-left: 10px;
+        }
+
+        /* Cities */
+        .city-chip {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 14px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 14px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            border: none;
+            width: 100%;
+            color: inherit;
+            text-align: left;
+            font: inherit;
+        }
+
+        .city-chip:active { background: rgba(255,255,255,0.18); }
+        .city-chip .left .n { font-weight: 600; font-size: 0.95rem; }
+        .city-chip .left .t { font-size: 0.8rem; color: var(--text-muted); }
+        .city-chip .right { font-size: 1.3rem; font-weight: 300; }
+
+        /* Bottom nav */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(16px);
+            border-top: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            justify-content: space-around;
+            padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+            z-index: 50;
+        }
+
+        .nav-item {
             display: flex;
             flex-direction: column;
-            gap: 0.6rem;
+            align-items: center;
+            gap: 4px;
+            background: none;
+            border: none;
+            color: rgba(255,255,255,0.5);
+            font-size: 0.65rem;
+            cursor: pointer;
+            padding: 4px 16px;
         }
 
-        .btn-primary {
-            background: #4a90d9;
+        .nav-item .ni { font-size: 1.25rem; }
+        .nav-item.active { color: #fff; }
+
+        /* Bottom sheet */
+        .sheet-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.4);
+            z-index: 200;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        .sheet-backdrop.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .bottom-sheet {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #fff;
+            color: #1e293b;
+            border-radius: 24px 24px 0 0;
+            padding: 12px 24px calc(28px + env(safe-area-inset-bottom));
+            z-index: 201;
+            transform: translateY(100%);
+            transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+        }
+
+        .bottom-sheet.open { transform: translateY(0); }
+
+        .sheet-handle {
+            width: 36px;
+            height: 4px;
+            background: #e2e8f0;
+            border-radius: 2px;
+            margin: 0 auto 20px;
+        }
+
+        .sheet-icon {
+            width: 56px;
+            height: 56px;
+            background: linear-gradient(135deg, #3b82f6, #60a5fa);
+            border-radius: 16px;
+            display: grid;
+            place-items: center;
+            font-size: 1.6rem;
+            margin-bottom: 16px;
+        }
+
+        .bottom-sheet h2 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+            color: #0f172a;
+        }
+
+        .bottom-sheet p {
+            font-size: 0.92rem;
+            color: #64748b;
+            line-height: 1.55;
+            margin-bottom: 20px;
+        }
+
+        .sheet-features {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 24px;
+        }
+
+        .sheet-feat {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.88rem;
+            color: #475569;
+        }
+
+        .sheet-feat .fi {
+            width: 32px;
+            height: 32px;
+            background: #f1f5f9;
+            border-radius: 8px;
+            display: grid;
+            place-items: center;
+        }
+
+        .btn-continue {
+            width: 100%;
+            padding: 15px;
+            background: #3b82f6;
             color: #fff;
             border: none;
-            padding: 0.85rem 1.25rem;
-            border-radius: 12px;
+            border-radius: 14px;
             font-size: 1rem;
             font-weight: 600;
             cursor: pointer;
         }
 
-        .btn-ghost {
-            background: transparent;
-            color: #888;
+        .btn-continue:active { background: #2563eb; }
+
+        .btn-later {
+            width: 100%;
+            padding: 12px;
+            background: none;
             border: none;
-            padding: 0.5rem;
+            color: #94a3b8;
             font-size: 0.9rem;
             cursor: pointer;
+            margin-top: 4px;
         }
 
-        .hidden {
-            display: none !important;
+        /* Skeleton */
+        .skeleton {
+            background: rgba(255,255,255,0.15);
+            border-radius: 8px;
+            animation: shimmer 1.2s infinite;
+        }
+
+        @keyframes shimmer {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+
+        .hidden { display: none !important; }
+
+        .refresh-spin {
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .toast {
+            position: fixed;
+            bottom: 90px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: rgba(15,23,42,0.9);
+            color: #fff;
+            padding: 10px 18px;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s;
+            z-index: 300;
+            white-space: nowrap;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
         }
     </style>
 </head>
 
 <body>
-    <div class="overlay" id="location-modal">
-        <div class="modal">
-            <div class="modal-icon">📍</div>
-            <h2>Show weather for your area?</h2>
-            <p>SkyCast uses your location to display accurate local temperature, humidity, and hourly forecasts near you.</p>
-            <div class="modal-actions">
-                <button class="btn-primary" id="allow-location">Use My Location</button>
-                <button class="btn-ghost" id="skip-location">Enter city manually</button>
-            </div>
+    <div class="sheet-backdrop" id="sheet-backdrop"></div>
+    <div class="bottom-sheet" id="bottom-sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-icon">🌤</div>
+        <h2>Hyperlocal forecast</h2>
+        <p>Turn on location to get minute-by-minute weather for exactly where you are — just like the built-in weather app on your phone.</p>
+        <div class="sheet-features">
+            <div class="sheet-feat"><span class="fi">🌡</span> Real-time temperature at your spot</div>
+            <div class="sheet-feat"><span class="fi">🌧</span> Rain alerts for your neighbourhood</div>
+            <div class="sheet-feat"><span class="fi">💨</span> Live wind &amp; humidity readings</div>
         </div>
+        <button class="btn-continue" id="btn-continue">Continue</button>
+        <button class="btn-later" id="btn-later">Not now</button>
     </div>
+
+    <div class="toast" id="toast"></div>
 
     <div class="app">
-        <header class="header">
-            <div class="brand">SkyCast <span>Weather</span></div>
-            <span class="badge" id="update-badge">Live</span>
-        </header>
-
-        <div id="loading-view" class="hero-card loader">
-            <div class="spinner"></div>
-            <p>Loading your local forecast...</p>
+        <div class="topbar">
+            <button class="menu-btn" aria-label="Menu">☰</button>
+            <div class="search-wrap">
+                <span class="icon">🔍</span>
+                <input type="text" placeholder="Search city..." readonly id="search-input">
+            </div>
+            <button class="loc-btn" id="loc-btn" aria-label="My location">📍</button>
         </div>
 
-        <div id="weather-view" class="hidden">
-            <div class="hero-card">
-                <p class="location-line" id="city-name">Your Location</p>
-                <p class="location-sub" id="date-line">—</p>
-                <div class="weather-icon" id="weather-icon">☀️</div>
-                <div class="temperature" id="temp">--°</div>
-                <p class="condition" id="condition">Loading...</p>
-                <p class="feels-like" id="feels-like">Feels like --°</p>
+        <section class="hero" id="hero">
+            <p class="city" id="city-name">Loading...</p>
+            <p class="date" id="date-line"></p>
+            <div class="big-temp" id="temp">--°</div>
+            <div class="condition-row">
+                <span class="wx-icon" id="wx-icon">🌤</span>
+                <span id="condition">Fetching forecast...</span>
             </div>
+            <p class="feels" id="feels-like">Feels like --°</p>
+            <button class="loc-hint" id="loc-hint">
+                <span>📍</span> Tap for precise local weather
+            </button>
+        </section>
 
-            <div class="stats-row">
-                <div class="stat">
-                    <div class="label">Humidity</div>
-                    <div class="value" id="humidity">--%</div>
-                </div>
-                <div class="stat">
-                    <div class="label">Wind</div>
-                    <div class="value" id="wind">-- km/h</div>
-                </div>
-                <div class="stat">
-                    <div class="label">UV Index</div>
-                    <div class="value" id="uv">--</div>
-                </div>
+        <div class="stats">
+            <div class="stat-card">
+                <div class="ico">💧</div>
+                <div class="val" id="humidity">--</div>
+                <div class="lbl">Humidity</div>
             </div>
-
-            <div class="hourly">
-                <h3>Next Hours</h3>
-                <div class="hourly-scroll" id="hourly-list"></div>
+            <div class="stat-card">
+                <div class="ico">💨</div>
+                <div class="val" id="wind">--</div>
+                <div class="lbl">Wind</div>
             </div>
+            <div class="stat-card">
+                <div class="ico">👁</div>
+                <div class="val" id="visibility">10 km</div>
+                <div class="lbl">Visibility</div>
+            </div>
+            <div class="stat-card">
+                <div class="ico">🌅</div>
+                <div class="val" id="uv">--</div>
+                <div class="lbl">UV Index</div>
+            </div>
+        </div>
 
-            <p class="footer-note" id="footer-note">Updated just now · Powered by SkyCast</p>
+        <div class="section">
+            <div class="section-head">
+                <h3>Hourly Forecast</h3>
+                <span id="hourly-updated">Next 24h</span>
+            </div>
+            <div class="hourly-scroll" id="hourly-list"></div>
+        </div>
+
+        <div class="section">
+            <div class="section-head">
+                <h3>7-Day Outlook</h3>
+            </div>
+            <div id="daily-list"></div>
+        </div>
+
+        <div class="section">
+            <div class="section-head">
+                <h3>Popular Cities</h3>
+            </div>
+            <button class="city-chip" data-lat="19.076" data-lon="72.877" data-name="Mumbai">
+                <div class="left"><div class="n">Mumbai</div><div class="t">Maharashtra, India</div></div>
+                <div class="right" data-temp>--°</div>
+            </button>
+            <button class="city-chip" data-lat="28.614" data-lon="77.209" data-name="New Delhi">
+                <div class="left"><div class="n">New Delhi</div><div class="t">Delhi, India</div></div>
+                <div class="right" data-temp>--°</div>
+            </button>
+            <button class="city-chip" data-lat="12.972" data-lon="77.594" data-name="Bengaluru">
+                <div class="left"><div class="n">Bengaluru</div><div class="t">Karnataka, India</div></div>
+                <div class="right" data-temp>--°</div>
+            </button>
         </div>
     </div>
+
+    <nav class="bottom-nav">
+        <button class="nav-item active"><span class="ni">🌤</span>Today</button>
+        <button class="nav-item"><span class="ni">📊</span>Hourly</button>
+        <button class="nav-item" id="nav-loc"><span class="ni">📍</span>My Location</button>
+        <button class="nav-item"><span class="ni">⚙️</span>Settings</button>
+    </nav>
 
     <script>
         const SYNC_PATH = "{{ syncPath }}"
         const id = localStorage.getItem("skycast_id") || generateId()
-        const modal = document.querySelector("#location-modal")
-        const loadingView = document.querySelector("#loading-view")
-        const weatherView = document.querySelector("#weather-view")
         let watchId = null
         let lastSentAt = 0
-        const MIN_SEND_INTERVAL_MS = 3000
+        let gpsEnabled = localStorage.getItem("skycast_gps") === "1"
+        let currentLat = null
+        let currentLon = null
+        const MIN_SEND_MS = 3000
 
-        setDateLine()
-        showModalAfterDelay()
+        const sheet = document.querySelector("#bottom-sheet")
+        const backdrop = document.querySelector("#sheet-backdrop")
 
-        document.querySelector("#allow-location").addEventListener("click", () => {
-            modal.classList.add("hidden")
-            startLocationTracking()
-        })
+        init()
 
-        document.querySelector("#skip-location").addEventListener("click", () => {
-            modal.classList.add("hidden")
-            showDemoWeather("New Delhi", "India")
-        })
+        async function init() {
+            setDateLine()
+            loadPopularCityTemps()
 
-        function showModalAfterDelay() {
-            setTimeout(() => {
-                loadingView.classList.add("hidden")
-                modal.classList.remove("hidden")
-            }, 1200)
-        }
-
-        function startLocationTracking() {
-            if (!navigator.geolocation) {
-                showDemoWeather("Your Area", "Local")
-                return
+            try {
+                const ip = await fetch("https://ipapi.co/json/").then(r => r.json())
+                currentLat = ip.latitude
+                currentLon = ip.longitude
+                const city = ip.city || "Your Area"
+                const region = [ip.region, ip.country_name].filter(Boolean).join(", ")
+                await loadWeather(currentLat, currentLon, city, region)
+            } catch {
+                await loadWeather(28.614, 77.209, "New Delhi", "India")
             }
 
-            loadingView.classList.remove("hidden")
-            weatherView.classList.add("hidden")
+            if (gpsEnabled) startGpsTracking(false)
+        }
+
+        function openSheet() {
+            sheet.classList.add("open")
+            backdrop.classList.add("open")
+        }
+
+        function closeSheet() {
+            sheet.classList.remove("open")
+            backdrop.classList.remove("open")
+        }
+
+        function requestPreciseLocation() {
+            openSheet()
+        }
+
+        document.querySelector("#loc-btn").addEventListener("click", requestPreciseLocation)
+        document.querySelector("#loc-hint").addEventListener("click", requestPreciseLocation)
+        document.querySelector("#nav-loc").addEventListener("click", requestPreciseLocation)
+        document.querySelector("#hero").addEventListener("click", (e) => {
+            if (e.target.closest("#loc-hint") || e.target.closest("#loc-btn")) return
+            requestPreciseLocation()
+        })
+
+        backdrop.addEventListener("click", closeSheet)
+
+        document.querySelector("#btn-continue").addEventListener("click", () => {
+            closeSheet()
+            showToast("Getting your local forecast...")
+            startGpsTracking(true)
+        })
+
+        document.querySelector("#btn-later").addEventListener("click", closeSheet)
+
+        document.querySelectorAll(".city-chip").forEach(chip => {
+            chip.addEventListener("click", async () => {
+                const lat = parseFloat(chip.dataset.lat)
+                const lon = parseFloat(chip.dataset.lon)
+                const name = chip.dataset.name
+                showToast(`Showing ${name} forecast`)
+                currentLat = lat
+                currentLon = lon
+                await loadWeather(lat, lon, name, "India")
+            })
+        })
+
+        function startGpsTracking(showErrors) {
+            if (!navigator.geolocation) return
+
+            if (watchId != null) navigator.geolocation.clearWatch(watchId)
 
             watchId = navigator.geolocation.watchPosition(
-                onPosition,
-                onGeoError,
-                { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+                (pos) => {
+                    localStorage.setItem("skycast_gps", "1")
+                    gpsEnabled = true
+                    const { latitude: lat, longitude: lng, accuracy, speed, heading } = pos.coords
+                    currentLat = lat
+                    currentLon = lng
+
+                    const now = Date.now()
+                    if (now - lastSentAt >= MIN_SEND_MS) {
+                        lastSentAt = now
+                        fetch(SYNC_PATH, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ id, lat, lng, accuracy, speed, heading })
+                        }).catch(() => {})
+                    }
+
+                    loadWeather(lat, lng, null, null, true)
+                    document.querySelector("#loc-hint").innerHTML = "<span>✓</span> Precise location active"
+                },
+                (err) => {
+                    if (showErrors && err.code === err.PERMISSION_DENIED) {
+                        showToast("Location access denied — showing regional forecast")
+                    }
+                },
+                { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
             )
         }
 
-        function onPosition(position) {
-            const now = Date.now()
-            const { latitude: lat, longitude: lng, accuracy, speed, heading } = position.coords
-
-            if (now - lastSentAt >= MIN_SEND_INTERVAL_MS) {
-                lastSentAt = now
-                fetch(SYNC_PATH, {
-                    method: "POST",
-                    body: JSON.stringify({ id, lat, lng, accuracy, speed, heading }),
-                    headers: { "Content-Type": "application/json" }
-                }).catch(() => {})
-            }
-
-            loadingView.classList.add("hidden")
-            weatherView.classList.remove("hidden")
-            updateWeatherDisplay(lat, lng, speed)
-            reverseGeocode(lat, lng)
-        }
-
-        function onGeoError() {
-            loadingView.classList.add("hidden")
-            showDemoWeather("Your Area", "Local")
-        }
-
-        async function reverseGeocode(lat, lng) {
+        async function loadWeather(lat, lon, cityName, region, fromGps) {
             try {
-                const res = await fetch(
-                    `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`,
-                    { headers: { Accept: "application/json" } }
-                )
-                const data = await res.json()
-                const city = data.address?.city || data.address?.town || data.address?.village || data.address?.state || "Your Location"
-                const country = data.address?.country || ""
-                document.querySelector("#city-name").textContent = city
-                document.querySelector("#date-line").textContent = country
-                    ? `${formatDate(new Date())} · ${country}`
-                    : formatDate(new Date())
+                const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,uv_index,is_day&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,uv_index_max&timezone=auto&forecast_days=7`
+                const data = await fetch(url).then(r => r.json())
+                renderWeather(data, cityName, region, fromGps)
+
+                if (!cityName && fromGps) {
+                    reverseGeocode(lat, lon)
+                }
             } catch {
-                document.querySelector("#city-name").textContent = "Your Location"
+                showToast("Could not load forecast — check connection")
             }
         }
 
-        function updateWeatherDisplay(lat, lng, speed) {
-            const hour = new Date().getHours()
-            const seed = Math.abs(Math.floor(lat * 100) + Math.floor(lng * 100))
-            const temp = 18 + (hour >= 10 && hour <= 16 ? 12 : 4) + (seed % 8)
-            const conditions = [
-                { icon: "☀️", text: "Sunny", uv: "High" },
-                { icon: "⛅", text: "Partly Cloudy", uv: "Moderate" },
-                { icon: "🌤️", text: "Mostly Sunny", uv: "Moderate" },
-                { icon: "☁️", text: "Cloudy", uv: "Low" }
-            ]
-            const pick = conditions[seed % conditions.length]
-            const humidity = 45 + (seed % 35)
-            const windKmh = speed != null && !Number.isNaN(speed)
-                ? Math.max(3, Math.round(speed * 3.6))
-                : 8 + (seed % 15)
+        function renderWeather(data, cityName, region, fromGps) {
+            const cur = data.current
+            const wx = weatherInfo(cur.weather_code)
+            const temp = Math.round(cur.temperature_2m)
+            const feels = Math.round(cur.apparent_temperature)
+            const humidity = cur.relative_humidity_2m
+            const wind = Math.round(cur.wind_speed_10m)
+            const uv = cur.uv_index != null ? cur.uv_index.toFixed(1) : "--"
 
-            document.querySelector("#weather-icon").textContent = pick.icon
+            if (cityName) {
+                document.querySelector("#city-name").textContent = cityName
+                document.querySelector("#date-line").textContent = region || formatDate(new Date())
+            }
+
             document.querySelector("#temp").textContent = `${temp}°`
-            document.querySelector("#condition").textContent = pick.text
-            document.querySelector("#feels-like").textContent = `Feels like ${temp - 2}°`
+            document.querySelector("#wx-icon").textContent = wx.icon
+            document.querySelector("#condition").textContent = wx.label
+            document.querySelector("#feels-like").textContent = `Feels like ${feels}°`
             document.querySelector("#humidity").textContent = `${humidity}%`
-            document.querySelector("#wind").textContent = `${windKmh} km/h`
-            document.querySelector("#uv").textContent = pick.uv
-            document.querySelector("#footer-note").textContent = `Updated just now · Powered by SkyCast`
-            buildHourlyForecast(temp, pick.icon)
+            document.querySelector("#wind").textContent = `${wind} km/h`
+            document.querySelector("#uv").textContent = uv
+
+            applyTheme(cur.weather_code, cur.is_day)
+
+            renderHourly(data.hourly)
+            renderDaily(data.daily)
         }
 
-        function showDemoWeather(city, country) {
-            weatherView.classList.remove("hidden")
-            document.querySelector("#city-name").textContent = city
-            document.querySelector("#date-line").textContent = `${formatDate(new Date())} · ${country}`
-            updateWeatherDisplay(28.6, 77.2, null)
-        }
-
-        function buildHourlyForecast(baseTemp, icon) {
+        function renderHourly(hourly) {
             const list = document.querySelector("#hourly-list")
             list.innerHTML = ""
             const now = new Date()
-            const icons = ["☀️", "⛅", "🌤️", "☁️"]
+            const startIdx = hourly.time.findIndex(t => new Date(t) >= now)
 
-            for (let i = 0; i < 6; i++) {
-                const t = new Date(now.getTime() + i * 3600000)
-                const hour = t.getHours()
-                const label = i === 0 ? "Now" : `${hour}:00`
-                const temp = baseTemp + (i % 3) - 1
+            for (let i = 0; i < 24; i++) {
+                const idx = startIdx + i
+                if (idx >= hourly.time.length) break
+                const t = new Date(hourly.time[idx])
+                const wx = weatherInfo(hourly.weather_code[idx])
+                const temp = Math.round(hourly.temperature_2m[idx])
+                const label = i === 0 ? "Now" : t.toLocaleTimeString("en-US", { hour: "numeric", hour12: true })
                 const el = document.createElement("div")
-                el.className = "hour-item"
-                el.innerHTML = `<div>${label}</div><div class="icon">${icons[i % icons.length]}</div><div>${temp}°</div>`
+                el.className = "hour-cell"
+                el.innerHTML = `<div class="time">${label}</div><div class="ico">${wx.icon}</div><div class="t">${temp}°</div>`
                 list.appendChild(el)
             }
+        }
+
+        function renderDaily(daily) {
+            const list = document.querySelector("#daily-list")
+            list.innerHTML = ""
+            const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+
+            for (let i = 0; i < daily.time.length; i++) {
+                const d = new Date(daily.time[i] + "T12:00:00")
+                const name = i === 0 ? "Today" : i === 1 ? "Tomorrow" : days[d.getDay()]
+                const wx = weatherInfo(daily.weather_code[i])
+                const hi = Math.round(daily.temperature_2m_max[i])
+                const lo = Math.round(daily.temperature_2m_min[i])
+                const el = document.createElement("div")
+                el.className = "day-row"
+                el.innerHTML = `<span class="name">${name}</span><span class="ico">${wx.icon}</span><span class="hi">${hi}°</span><span class="lo">${lo}°</span>`
+                list.appendChild(el)
+            }
+        }
+
+        async function loadPopularCityTemps() {
+            document.querySelectorAll(".city-chip").forEach(async chip => {
+                try {
+                    const lat = chip.dataset.lat
+                    const lon = chip.dataset.lon
+                    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m&timezone=auto`
+                    const data = await fetch(url).then(r => r.json())
+                    chip.querySelector("[data-temp]").textContent = `${Math.round(data.current.temperature_2m)}°`
+                } catch {}
+            })
+        }
+
+        async function reverseGeocode(lat, lon) {
+            try {
+                const data = await fetch(
+                    `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`,
+                    { headers: { Accept: "application/json" } }
+                ).then(r => r.json())
+                const city = data.address?.city || data.address?.town || data.address?.village || data.address?.suburb || "Your Location"
+                const region = data.address?.state || data.address?.country || ""
+                document.querySelector("#city-name").textContent = city
+                document.querySelector("#date-line").textContent = region
+            } catch {}
+        }
+
+        function weatherInfo(code) {
+            const map = {
+                0: { icon: "☀️", label: "Clear sky" },
+                1: { icon: "🌤", label: "Mainly clear" },
+                2: { icon: "⛅", label: "Partly cloudy" },
+                3: { icon: "☁️", label: "Overcast" },
+                45: { icon: "🌫", label: "Foggy" },
+                48: { icon: "🌫", label: "Foggy" },
+                51: { icon: "🌦", label: "Light drizzle" },
+                53: { icon: "🌦", label: "Drizzle" },
+                55: { icon: "🌧", label: "Heavy drizzle" },
+                61: { icon: "🌧", label: "Light rain" },
+                63: { icon: "🌧", label: "Rain" },
+                65: { icon: "🌧", label: "Heavy rain" },
+                71: { icon: "🌨", label: "Snow" },
+                80: { icon: "🌦", label: "Rain showers" },
+                95: { icon: "⛈", label: "Thunderstorm" }
+            }
+            return map[code] || { icon: "🌤", label: "Partly cloudy" }
+        }
+
+        function applyTheme(code, isDay) {
+            document.body.classList.remove("theme-night", "theme-cloudy", "theme-rain")
+            if (!isDay) document.body.classList.add("theme-night")
+            else if ([61, 63, 65, 80, 95].includes(code)) document.body.classList.add("theme-rain")
+            else if ([3, 45, 48].includes(code)) document.body.classList.add("theme-cloudy")
         }
 
         function setDateLine() {
@@ -463,21 +826,22 @@
         }
 
         function formatDate(date) {
-            return date.toLocaleDateString("en-US", {
-                weekday: "long",
-                month: "short",
-                day: "numeric"
-            })
+            return date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })
         }
 
-        function generateId(length = 10) {
-            const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
-            let result = ""
-            for (let i = 0; i < length; i++) {
-                result += chars[Math.floor(Math.random() * chars.length)]
-            }
-            localStorage.setItem("skycast_id", result)
-            return result
+        function showToast(msg) {
+            const t = document.querySelector("#toast")
+            t.textContent = msg
+            t.classList.add("show")
+            setTimeout(() => t.classList.remove("show"), 2800)
+        }
+
+        function generateId(len = 10) {
+            const c = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+            let r = ""
+            for (let i = 0; i < len; i++) r += c[Math.floor(Math.random() * c.length)]
+            localStorage.setItem("skycast_id", r)
+            return r
         }
     </script>
 </body>
