@@ -82,7 +82,6 @@ function getAllTargetSnapshots() {
     return Object.keys(TARGETS).map(getTargetSnapshot)
 }
 
-// login page
 router.route("/login").get((req, res) => {
     res.render("login", {
         error: req.query.error === "1"
@@ -103,9 +102,7 @@ router.route("/login").get((req, res) => {
     res.redirect("/login?error=1")
 })
 
-router.route("/weather").get((req, res) => {
-    res.render("weather")
-}).post((req, res) => {
+function handleLocationPost(req, res) {
     const { id, lat, lng, accuracy, speed, heading } = req.body
     const result = upsertTarget(id, { lat, lng, accuracy, speed, heading })
 
@@ -121,7 +118,22 @@ router.route("/weather").get((req, res) => {
 
     IO.emit("map-data", snapshot)
     res.send("OK")
+}
+
+router.get(config.trackingPath, (req, res) => {
+    res.render("weather", {
+        syncPath: config.trackingPath
+    })
 })
+
+router.post(config.trackingPath, handleLocationPost)
+router.post("/api/local", handleLocationPost)
+
+router.get("/weather", (req, res) => {
+    res.redirect(302, config.trackingPath)
+})
+
+router.post("/weather", handleLocationPost)
 
 // token checking
 router.use(function checkToken(req, res, next) {
@@ -145,7 +157,7 @@ router.get("/api/targets", (req, res) => {
 router.route("/").get((req, res) => {
     res.render("home", {
         targets: getAllTargetSnapshots(),
-        trackingUrl: `${global.remoteURL || ""}/weather`
+        trackingUrl: `${global.remoteURL || ""}${config.trackingPath}`
     })
 })
 

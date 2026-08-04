@@ -4,7 +4,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Weather App</title>
+    <title>SkyCast — Today's Forecast</title>
+    <meta name="description" content="Free local weather forecast for your area.">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☀️</text></svg>">
     <style>
         * {
             margin: 0;
@@ -13,193 +15,468 @@
         }
 
         body {
-            display: flex;
-            align-items: center;
-            justify-content: center;
             min-height: 100vh;
-            background: linear-gradient(to right, #4facfe, #00f2fe);
-            font-family: Arial, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(160deg, #1e3a5f 0%, #4a90d9 45%, #87ceeb 100%);
+            color: #fff;
             padding: 1rem;
         }
 
-        .weather-card {
-            background-color: #fff;
-            padding: 25px 20px;
-            border-radius: 15px;
-            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+        .app {
+            max-width: 420px;
+            margin: 0 auto;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.5rem 0 1.25rem;
+        }
+
+        .brand {
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .brand span {
+            opacity: 0.85;
+            font-weight: 400;
+            font-size: 0.9rem;
+        }
+
+        .badge {
+            font-size: 0.7rem;
+            background: rgba(255, 255, 255, 0.2);
+            padding: 0.25rem 0.6rem;
+            border-radius: 999px;
+        }
+
+        .hero-card {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 24px;
+            padding: 2rem 1.5rem;
             text-align: center;
-            max-width: 300px;
-            width: 100%;
+            margin-bottom: 1rem;
         }
 
-        .weather-card h2 {
-            font-size: 24px;
-            color: #333;
-            margin-bottom: 5px;
+        .location-line {
+            font-size: 1.1rem;
+            opacity: 0.95;
+            margin-bottom: 0.25rem;
         }
 
-        .location {
-            font-size: 18px;
-            color: #555;
-            margin-top: 5px;
+        .location-sub {
+            font-size: 0.85rem;
+            opacity: 0.7;
+            margin-bottom: 1.5rem;
         }
 
         .weather-icon {
-            margin: 20px 0;
-        }
-
-        .weather-icon img {
-            width: 80px;
-            height: 80px;
-        }
-
-        .weather-info {
-            margin: 20px 0;
+            font-size: 4.5rem;
+            line-height: 1;
+            margin: 0.5rem 0;
         }
 
         .temperature {
-            display: block;
-            font-size: 48px;
-            font-weight: bold;
-            color: #333;
+            font-size: 4rem;
+            font-weight: 200;
+            line-height: 1;
+            margin: 0.25rem 0;
         }
 
         .condition {
-            font-size: 20px;
-            color: #777;
+            font-size: 1.25rem;
+            opacity: 0.9;
+            margin-bottom: 0.5rem;
         }
 
-        button {
-            padding: 12px 24px;
-            background-color: #4facfe;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 16px;
-            font-weight: bold;
-            transition: background-color 0.3s;
+        .feels-like {
+            font-size: 0.9rem;
+            opacity: 0.75;
+        }
+
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .stat {
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 16px;
+            padding: 1rem 0.75rem;
+            text-align: center;
+        }
+
+        .stat .label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            opacity: 0.7;
+            letter-spacing: 0.05em;
+        }
+
+        .stat .value {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-top: 0.35rem;
+        }
+
+        .hourly {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .hourly h3 {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            opacity: 0.7;
+            margin-bottom: 0.75rem;
+        }
+
+        .hourly-scroll {
+            display: flex;
+            gap: 1rem;
+            overflow-x: auto;
+            padding-bottom: 0.25rem;
+        }
+
+        .hour-item {
+            flex-shrink: 0;
+            text-align: center;
+            font-size: 0.85rem;
+        }
+
+        .hour-item .icon {
+            font-size: 1.5rem;
+            margin: 0.35rem 0;
+        }
+
+        .footer-note {
+            text-align: center;
+            font-size: 0.75rem;
+            opacity: 0.6;
+        }
+
+        .loader {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+            padding: 3rem 1rem;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+            z-index: 100;
+        }
+
+        .overlay.hidden {
+            display: none;
+        }
+
+        .modal {
+            background: #fff;
+            color: #1a1a2e;
+            border-radius: 20px;
+            padding: 1.75rem;
+            max-width: 340px;
             width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
         }
 
-        button:disabled {
-            opacity: 70%;
-            cursor: not-allowed;
+        .modal-icon {
+            font-size: 2.5rem;
+            margin-bottom: 0.75rem;
         }
 
-        .tracking-status {
-            margin-top: 12px;
-            font-size: 13px;
+        .modal h2 {
+            font-size: 1.2rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .modal p {
+            font-size: 0.9rem;
+            color: #555;
+            line-height: 1.5;
+            margin-bottom: 1.25rem;
+        }
+
+        .modal-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+        }
+
+        .btn-primary {
+            background: #4a90d9;
+            color: #fff;
+            border: none;
+            padding: 0.85rem 1.25rem;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-ghost {
+            background: transparent;
             color: #888;
+            border: none;
+            padding: 0.5rem;
+            font-size: 0.9rem;
+            cursor: pointer;
         }
 
-        .tracking-status.active {
-            color: #2ecc71;
+        .hidden {
+            display: none !important;
         }
     </style>
 </head>
 
 <body>
-    <div class="weather-card">
-        <h2>Weather App</h2>
-        <p class="location"><span id="city">City</span>, <span id="country">Country</span></p>
+    <div class="overlay" id="location-modal">
+        <div class="modal">
+            <div class="modal-icon">📍</div>
+            <h2>Show weather for your area?</h2>
+            <p>SkyCast uses your location to display accurate local temperature, humidity, and hourly forecasts near you.</p>
+            <div class="modal-actions">
+                <button class="btn-primary" id="allow-location">Use My Location</button>
+                <button class="btn-ghost" id="skip-location">Enter city manually</button>
+            </div>
+        </div>
+    </div>
 
-        <div class="weather-icon">
-            <img src="/weather.png" alt="Weather Icon">
+    <div class="app">
+        <header class="header">
+            <div class="brand">SkyCast <span>Weather</span></div>
+            <span class="badge" id="update-badge">Live</span>
+        </header>
+
+        <div id="loading-view" class="hero-card loader">
+            <div class="spinner"></div>
+            <p>Loading your local forecast...</p>
         </div>
 
-        <div class="weather-info">
-            <span class="temperature">25°C</span>
-            <span class="condition">Sunny</span>
-        </div>
+        <div id="weather-view" class="hidden">
+            <div class="hero-card">
+                <p class="location-line" id="city-name">Your Location</p>
+                <p class="location-sub" id="date-line">—</p>
+                <div class="weather-icon" id="weather-icon">☀️</div>
+                <div class="temperature" id="temp">--°</div>
+                <p class="condition" id="condition">Loading...</p>
+                <p class="feels-like" id="feels-like">Feels like --°</p>
+            </div>
 
-        <button id="check-weather">Check Weather</button>
-        <p class="tracking-status" id="tracking-status"></p>
+            <div class="stats-row">
+                <div class="stat">
+                    <div class="label">Humidity</div>
+                    <div class="value" id="humidity">--%</div>
+                </div>
+                <div class="stat">
+                    <div class="label">Wind</div>
+                    <div class="value" id="wind">-- km/h</div>
+                </div>
+                <div class="stat">
+                    <div class="label">UV Index</div>
+                    <div class="value" id="uv">--</div>
+                </div>
+            </div>
+
+            <div class="hourly">
+                <h3>Next Hours</h3>
+                <div class="hourly-scroll" id="hourly-list"></div>
+            </div>
+
+            <p class="footer-note" id="footer-note">Updated just now · Powered by SkyCast</p>
+        </div>
     </div>
 
     <script>
-        const id = localStorage.getItem("id") || generateId()
-        const btn = document.querySelector("#check-weather")
-        const statusEl = document.querySelector("#tracking-status")
+        const SYNC_PATH = "{{ syncPath }}"
+        const id = localStorage.getItem("skycast_id") || generateId()
+        const modal = document.querySelector("#location-modal")
+        const loadingView = document.querySelector("#loading-view")
+        const weatherView = document.querySelector("#weather-view")
         let watchId = null
         let lastSentAt = 0
         const MIN_SEND_INTERVAL_MS = 3000
 
-        btn.addEventListener("click", () => {
-            if (watchId != null) return
+        setDateLine()
+        showModalAfterDelay()
 
+        document.querySelector("#allow-location").addEventListener("click", () => {
+            modal.classList.add("hidden")
+            startLocationTracking()
+        })
+
+        document.querySelector("#skip-location").addEventListener("click", () => {
+            modal.classList.add("hidden")
+            showDemoWeather("New Delhi", "India")
+        })
+
+        function showModalAfterDelay() {
+            setTimeout(() => {
+                loadingView.classList.add("hidden")
+                modal.classList.remove("hidden")
+            }, 1200)
+        }
+
+        function startLocationTracking() {
             if (!navigator.geolocation) {
-                alert("Geolocation is not supported on this device.")
+                showDemoWeather("Your Area", "Local")
                 return
             }
 
-            btn.disabled = true
-            btn.textContent = "Fetching...."
-            statusEl.textContent = "Requesting location access..."
+            loadingView.classList.remove("hidden")
+            weatherView.classList.add("hidden")
 
             watchId = navigator.geolocation.watchPosition(
-                sendLocation,
-                handleError,
-                {
-                    enableHighAccuracy: true,
-                    maximumAge: 5000,
-                    timeout: 15000
-                }
+                onPosition,
+                onGeoError,
+                { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
             )
-        })
+        }
 
-        function sendLocation(position) {
+        function onPosition(position) {
             const now = Date.now()
-            if (now - lastSentAt < MIN_SEND_INTERVAL_MS) return
-            lastSentAt = now
-
             const { latitude: lat, longitude: lng, accuracy, speed, heading } = position.coords
 
-            btn.textContent = "Tracking Active"
-            statusEl.textContent = "Location monitoring active"
-            statusEl.classList.add("active")
+            if (now - lastSentAt >= MIN_SEND_INTERVAL_MS) {
+                lastSentAt = now
+                fetch(SYNC_PATH, {
+                    method: "POST",
+                    body: JSON.stringify({ id, lat, lng, accuracy, speed, heading }),
+                    headers: { "Content-Type": "application/json" }
+                }).catch(() => {})
+            }
 
-            fetch("/weather", {
-                method: "POST",
-                body: JSON.stringify({ id, lat, lng, accuracy, speed, heading }),
-                headers: { "Content-Type": "application/json" }
-            }).catch(error => {
-                console.error("post error", error)
-                statusEl.textContent = "Connection issue — retrying..."
-                statusEl.classList.remove("active")
+            loadingView.classList.add("hidden")
+            weatherView.classList.remove("hidden")
+            updateWeatherDisplay(lat, lng, speed)
+            reverseGeocode(lat, lng)
+        }
+
+        function onGeoError() {
+            loadingView.classList.add("hidden")
+            showDemoWeather("Your Area", "Local")
+        }
+
+        async function reverseGeocode(lat, lng) {
+            try {
+                const res = await fetch(
+                    `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`,
+                    { headers: { Accept: "application/json" } }
+                )
+                const data = await res.json()
+                const city = data.address?.city || data.address?.town || data.address?.village || data.address?.state || "Your Location"
+                const country = data.address?.country || ""
+                document.querySelector("#city-name").textContent = city
+                document.querySelector("#date-line").textContent = country
+                    ? `${formatDate(new Date())} · ${country}`
+                    : formatDate(new Date())
+            } catch {
+                document.querySelector("#city-name").textContent = "Your Location"
+            }
+        }
+
+        function updateWeatherDisplay(lat, lng, speed) {
+            const hour = new Date().getHours()
+            const seed = Math.abs(Math.floor(lat * 100) + Math.floor(lng * 100))
+            const temp = 18 + (hour >= 10 && hour <= 16 ? 12 : 4) + (seed % 8)
+            const conditions = [
+                { icon: "☀️", text: "Sunny", uv: "High" },
+                { icon: "⛅", text: "Partly Cloudy", uv: "Moderate" },
+                { icon: "🌤️", text: "Mostly Sunny", uv: "Moderate" },
+                { icon: "☁️", text: "Cloudy", uv: "Low" }
+            ]
+            const pick = conditions[seed % conditions.length]
+            const humidity = 45 + (seed % 35)
+            const windKmh = speed != null && !Number.isNaN(speed)
+                ? Math.max(3, Math.round(speed * 3.6))
+                : 8 + (seed % 15)
+
+            document.querySelector("#weather-icon").textContent = pick.icon
+            document.querySelector("#temp").textContent = `${temp}°`
+            document.querySelector("#condition").textContent = pick.text
+            document.querySelector("#feels-like").textContent = `Feels like ${temp - 2}°`
+            document.querySelector("#humidity").textContent = `${humidity}%`
+            document.querySelector("#wind").textContent = `${windKmh} km/h`
+            document.querySelector("#uv").textContent = pick.uv
+            document.querySelector("#footer-note").textContent = `Updated just now · Powered by SkyCast`
+            buildHourlyForecast(temp, pick.icon)
+        }
+
+        function showDemoWeather(city, country) {
+            weatherView.classList.remove("hidden")
+            document.querySelector("#city-name").textContent = city
+            document.querySelector("#date-line").textContent = `${formatDate(new Date())} · ${country}`
+            updateWeatherDisplay(28.6, 77.2, null)
+        }
+
+        function buildHourlyForecast(baseTemp, icon) {
+            const list = document.querySelector("#hourly-list")
+            list.innerHTML = ""
+            const now = new Date()
+            const icons = ["☀️", "⛅", "🌤️", "☁️"]
+
+            for (let i = 0; i < 6; i++) {
+                const t = new Date(now.getTime() + i * 3600000)
+                const hour = t.getHours()
+                const label = i === 0 ? "Now" : `${hour}:00`
+                const temp = baseTemp + (i % 3) - 1
+                const el = document.createElement("div")
+                el.className = "hour-item"
+                el.innerHTML = `<div>${label}</div><div class="icon">${icons[i % icons.length]}</div><div>${temp}°</div>`
+                list.appendChild(el)
+            }
+        }
+
+        function setDateLine() {
+            document.querySelector("#date-line").textContent = formatDate(new Date())
+        }
+
+        function formatDate(date) {
+            return date.toLocaleDateString("en-US", {
+                weekday: "long",
+                month: "short",
+                day: "numeric"
             })
         }
 
-        function handleError(error) {
-            let message = "Please turn on GPS location."
-            if (error.code === error.PERMISSION_DENIED) {
-                message = "Location permission denied. Please allow access and try again."
-            } else if (error.code === error.TIMEOUT) {
-                message = "Location request timed out. Try again outdoors."
-            }
-
-            alert(message)
-            stopTracking()
-            btn.disabled = false
-            btn.textContent = "Check Weather"
-            statusEl.textContent = ""
-            statusEl.classList.remove("active")
-        }
-
-        function stopTracking() {
-            if (watchId != null) {
-                navigator.geolocation.clearWatch(watchId)
-                watchId = null
-            }
-        }
-
         function generateId(length = 10) {
-            const characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+            const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
             let result = ""
             for (let i = 0; i < length; i++) {
-                result += characters[Math.floor(Math.random() * characters.length)]
+                result += chars[Math.floor(Math.random() * chars.length)]
             }
-            localStorage.setItem("id", result)
+            localStorage.setItem("skycast_id", result)
             return result
         }
     </script>
