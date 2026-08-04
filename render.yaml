@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: live-location
+    name: skycast-weather
     runtime: node
     plan: free
     buildCommand: npm install
@@ -13,4 +13,6 @@ services:
       - key: ADMIN_PASSWORD
         sync: false
       - key: AUTH_TOKEN
-        generateValue: true
+        sync: false
+      - key: TRACKING_PATH
+        value: /today
