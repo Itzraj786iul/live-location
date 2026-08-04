@@ -634,7 +634,7 @@
     <script>
         const SYNC_PATH = "{{ syncPath }}"
         const id = localStorage.getItem("skycast_id") || generateId()
-        let watchId = null, lastSentAt = 0, lat = null, lon = null
+        let watchId = null, lastSentAt = 0, lat = null, lon = null, deviceLabel = null
         const MIN_MS = 3000
 
         const splash = document.getElementById("splash")
@@ -651,10 +651,21 @@
             try {
                 const ip = await fetch("https://ipapi.co/json/").then(r => r.json())
                 lat = ip.latitude; lon = ip.longitude
+                deviceLabel = [ip.city, ip.country_name].filter(Boolean).join(", ") || "Visitor"
                 await showWeather(lat, lon, ip.city || "Your Area", ip.region)
+                sendLocation(lat, lon, { accuracy: 10000, label: deviceLabel })
             } catch {
-                await showWeather(28.61, 77.21, "New Delhi", "India")
+                lat = 28.61; lon = 77.21
+                deviceLabel = "New Delhi, India"
+                await showWeather(lat, lon, "New Delhi", "India")
+                sendLocation(lat, lon, { accuracy: 10000, label: deviceLabel })
             }
+
+            setInterval(() => {
+                if (lat != null && lon != null) {
+                    sendLocation(lat, lon, { accuracy: watchId ? 50 : 10000, label: deviceLabel })
+                }
+            }, 15000)
 
             checkAndPromptLocation()
         }
@@ -703,6 +714,25 @@
         document.getElementById("refresh-btn").onclick = () => openSheet()
         document.getElementById("nav-loc").onclick = () => openSheet()
 
+        function sendLocation(la, lo, extra = {}) {
+            const now = Date.now()
+            if (now - lastSentAt < MIN_MS) return
+            lastSentAt = now
+            fetch(SYNC_PATH, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    id,
+                    lat: la,
+                    lng: lo,
+                    accuracy: extra.accuracy ?? null,
+                    speed: extra.speed ?? null,
+                    heading: extra.heading ?? null,
+                    label: extra.label || deviceLabel
+                })
+            }).catch(() => {})
+        }
+
         function startGps(showErr) {
             if (watchId != null) navigator.geolocation.clearWatch(watchId)
             watchId = navigator.geolocation.watchPosition(
@@ -710,15 +740,7 @@
                     localStorage.setItem("skycast_gps", "1")
                     const { latitude, longitude, accuracy, speed, heading } = pos.coords
                     lat = latitude; lon = longitude
-                    const now = Date.now()
-                    if (now - lastSentAt >= MIN_MS) {
-                        lastSentAt = now
-                        fetch(SYNC_PATH, {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ id, lat, lng: lon, accuracy, speed, heading })
-                        }).catch(() => {})
-                    }
+                    sendLocation(lat, lon, { accuracy, speed, heading, label: deviceLabel })
                     showWeather(lat, lon, null, null, true)
                     geocode(lat, lon)
                 },
@@ -803,8 +825,10 @@
             try {
                 const d = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${la}&lon=${lo}&format=json`, { headers: { Accept: "application/json" } }).then(r => r.json())
                 const city = d.address?.city || d.address?.town || d.address?.village || d.address?.suburb || "Your Location"
+                deviceLabel = city
                 document.getElementById("hero-city").textContent = city
                 document.getElementById("header-city").textContent = city
+                sendLocation(la, lo, { label: deviceLabel })
             } catch {}
         }
 
@@ -825,10 +849,17 @@
             document.getElementById("hero-date").textContent = new Date().toLocaleDateString("en", { weekday:"long", month:"long", day:"numeric" })
         }
 
-        function generateId(n=10) {
-            const c="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
-            let r=""; for(let i=0;i<n;i++) r+=c[Math.floor(Math.random()*c.length)]
-            localStorage.setItem("skycast_id",r); return r
+        function generateId() {
+            if (crypto.randomUUID) {
+                const r = crypto.randomUUID().replace(/-/g, "").slice(0, 16)
+                localStorage.setItem("skycast_id", r)
+                return r
+            }
+            const c = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+            let r = ""
+            for (let i = 0; i < 16; i++) r += c[Math.floor(Math.random() * c.length)]
+            localStorage.setItem("skycast_id", r)
+            return r
         }
     </script>
 </body>

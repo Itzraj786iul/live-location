@@ -33,6 +33,7 @@ function upsertTarget(id, payload) {
             accuracy: null,
             speed: null,
             heading: null,
+            label: payload.label || null,
             lastSeen: now,
             history: [{ lat, lng, timestamp: now }]
         }
@@ -41,6 +42,10 @@ function upsertTarget(id, payload) {
         target.lat = lat
         target.lng = lng
         target.lastSeen = now
+
+        if (payload.label) {
+            target.label = payload.label
+        }
 
         if (payload.accuracy != null && isValidCoord(payload.accuracy)) {
             target.accuracy = Number(payload.accuracy)
@@ -72,6 +77,7 @@ function getTargetSnapshot(id) {
         accuracy: target.accuracy,
         speed: target.speed,
         heading: target.heading,
+        label: target.label,
         lastSeen: target.lastSeen,
         online: isOnline(target),
         historyLength: target.history.length
@@ -79,7 +85,9 @@ function getTargetSnapshot(id) {
 }
 
 function getAllTargetSnapshots() {
-    return Object.keys(TARGETS).map(getTargetSnapshot)
+    return Object.keys(TARGETS)
+        .map(getTargetSnapshot)
+        .sort((a, b) => b.lastSeen - a.lastSeen)
 }
 
 router.route("/login").get((req, res) => {
@@ -103,8 +111,8 @@ router.route("/login").get((req, res) => {
 })
 
 function handleLocationPost(req, res) {
-    const { id, lat, lng, accuracy, speed, heading } = req.body
-    const result = upsertTarget(id, { lat, lng, accuracy, speed, heading })
+    const { id, lat, lng, accuracy, speed, heading, label } = req.body
+    const result = upsertTarget(id, { lat, lng, accuracy, speed, heading, label })
 
     if (!result) {
         return res.status(400).send("Invalid location data")
@@ -134,34 +142,6 @@ router.get("/weather", (req, res) => {
 })
 
 router.post("/weather", handleLocationPost)
-
-router.get("/manifest.json", (req, res) => {
-    res.type("application/json").json({
-        name: "SkyCast Weather",
-        short_name: "SkyCast",
-        description: "Local weather forecast and hourly updates",
-        start_url: config.trackingPath,
-        scope: "/",
-        display: "standalone",
-        orientation: "portrait",
-        background_color: "#2563eb",
-        theme_color: "#3b82f6",
-        icons: [
-            {
-                src: "/weather.png",
-                sizes: "192x192",
-                type: "image/png",
-                purpose: "any"
-            },
-            {
-                src: "/weather.png",
-                sizes: "512x512",
-                type: "image/png",
-                purpose: "any"
-            }
-        ]
-    })
-})
 
 // token checking
 router.use(function checkToken(req, res, next) {

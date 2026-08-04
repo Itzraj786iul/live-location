@@ -211,7 +211,10 @@
                     <div class="target-card {{ target.online ? '' : 'is-offline' }}" data-id="{{ target.id }}">
                         <div class="is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap" style="gap: 0.5rem;">
                             <div>
-                                <strong style="color: #e6edf3; font-size: 1.05rem;">{{ target.id }}</strong>
+                                <strong style="color: #e6edf3; font-size: 1.05rem;">{{ target.label || target.id }}</strong>
+                                {{ if(target.label) }}
+                                <span style="color: #8b949e; font-size: 0.75rem; font-family: monospace; display: block;">{{ target.id }}</span>
+                                {{/}}
                                 <span class="status-badge {{ target.online ? 'online' : 'offline' }} ml-2">
                                     <span class="status-dot"></span>
                                     {{ target.online ? 'Online' : 'Offline' }}
@@ -282,6 +285,10 @@
             if (emptyState) emptyState.remove()
         }
 
+        function displayName(data) {
+            return data.label ? data.label : data.id
+        }
+
         function getOrCreateCard(id) {
             let card = document.querySelector(`.target-card[data-id="${id}"]`)
             if (card) return card
@@ -293,7 +300,7 @@
             card.innerHTML = `
                 <div class="is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap" style="gap: 0.5rem;">
                     <div>
-                        <strong style="color: #e6edf3; font-size: 1.05rem;">${id}</strong>
+                        <strong class="target-name" style="color: #e6edf3; font-size: 1.05rem;">${id}</strong>
                         <span class="status-badge online ml-2">
                             <span class="status-dot"></span>
                             Online
@@ -315,6 +322,22 @@
         function updateCard(data) {
             const card = getOrCreateCard(data.id)
             card.classList.toggle("is-offline", !data.online)
+
+            const nameEl = card.querySelector(".target-name")
+            nameEl.textContent = displayName(data)
+
+            let idEl = card.querySelector(".target-id-sub")
+            if (data.label) {
+                if (!idEl) {
+                    idEl = document.createElement("span")
+                    idEl.className = "target-id-sub"
+                    idEl.style.cssText = "color:#8b949e;font-size:0.75rem;font-family:monospace;display:block;"
+                    nameEl.after(idEl)
+                }
+                idEl.textContent = data.id
+            } else if (idEl) {
+                idEl.remove()
+            }
 
             const badge = card.querySelector(".status-badge")
             badge.className = `status-badge ${data.online ? "online" : "offline"} ml-2`
@@ -340,9 +363,17 @@
             }
         })
 
+        async function syncAllTargets() {
+            try {
+                const targets = await fetch("/api/targets").then(r => r.json())
+                targets.forEach(updateCard)
+            } catch {}
+        }
+
         socket.on("connect", () => {
             liveIndicator.textContent = "Live"
             liveIndicator.className = "tag is-success is-light"
+            syncAllTargets()
         })
 
         socket.on("disconnect", () => {
@@ -365,7 +396,9 @@
 
         updateRelativeTimes()
         updateStats()
+        syncAllTargets()
         setInterval(updateRelativeTimes, 5000)
+        setInterval(syncAllTargets, 30000)
     </script>
 </body>
 
