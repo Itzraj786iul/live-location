@@ -171,22 +171,29 @@
         </div>
     </div>
 
-    <script id="target-data" type="application/json">{{ targetJson }}</script>
+    <script id="target-data" type="application/json">{{- targetJson }}</script>
     <script src="https://cdn.jsdelivr.net/npm/socket.io@4.8.1/client-dist/socket.io.min.js"></script>
     <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
     <script>
         const targetId = new URLSearchParams(location.search).get("id") || "{{ targetId }}"
-        const target = JSON.parse(document.getElementById("target-data").textContent || "null")
+        let target = null
+
+        try {
+            target = JSON.parse(document.getElementById("target-data").textContent || "null")
+        } catch (e) {
+            console.error("Failed to parse target data", e)
+        }
+
         const followMode = document.querySelector("#follow-mode")
         const errorView = document.querySelector("#error-view")
         const mapWrap = document.querySelector("#map-wrap")
 
-        if (!target || !targetId) {
+        if (!target || !targetId || !Number.isFinite(Number(target.lat)) || !Number.isFinite(Number(target.lng))) {
             errorView.style.display = "flex"
             mapWrap.style.display = "none"
         } else {
-            const latLng = [target.lat, target.lng]
-            const map = L.map("map").setView(latLng, 15)
+            const latLng = [Number(target.lat), Number(target.lng)]
+            const map = L.map("map", { zoomControl: true }).setView(latLng, 15)
 
             L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
                 maxZoom: 19,
@@ -195,8 +202,8 @@
 
             const marker = L.marker(latLng).addTo(map)
 
-            const trailCoords = (target.history || []).map(p => [p.lat, p.lng])
-            const trail = L.polyline(trailCoords, {
+            const trailCoords = (target.history || []).map(p => [Number(p.lat), Number(p.lng)])
+            const trail = L.polyline(trailCoords.length ? trailCoords : [latLng], {
                 color: "#58a6ff",
                 weight: 3,
                 opacity: 0.7
@@ -205,6 +212,8 @@
             if (trailCoords.length > 1) {
                 map.fitBounds(trail.getBounds(), { padding: [40, 40] })
             }
+
+            setTimeout(() => map.invalidateSize(), 100)
 
             function formatSpeed(speed) {
                 if (speed == null || Number.isNaN(speed)) return "—"
@@ -254,12 +263,12 @@
             socket.on("map-data", data => {
                 if (data.id !== targetId) return
 
-                const pos = [data.lat, data.lng]
+                const pos = [Number(data.lat), Number(data.lng)]
                 marker.setLatLng(pos)
                 trail.addLatLng(pos)
 
                 if (followMode.checked) {
-                    map.panTo(pos, { animate: true })
+                    map.setView(pos, map.getZoom(), { animate: true })
                 }
 
                 updateInfo(data)
